@@ -6,98 +6,140 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
+const SOURCE_ID = "threat-incidents";
+const PAGE_SIZE = 1000;
+const LOOKBACK_DAYS = 2;
+const INCIDENT_COLUMNS = "id, country, published_at, attack_type, title, source_url, latitude, longitude, severity, ai_summary";
+
+type Incident = {
+  id: string;
+  country: string;
+  published_at: string;
+  attack_type: string;
+  title: string;
+  source_url: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  severity: number | null;
+  ai_summary: string | null;
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function readSecrets(database: ReturnType<typeof createClient>): Promise<{ sourceUrl: string; sourceKey: string }> {
+  const { data, error } = await database
+    .from("app_secrets")
+    .select("key, value")
+    .in("key", ["SOURCE_SUPABASE_URL", "SOURCE_SUPABASE_SERVICE_KEY"]);
+
+  if (error) throw error;
+
+  const secrets = Object.fromEntries((data ?? []).map((row) => [row.key, row.value])) as Record<string, string | undefined>;
+  const sourceUrl = secrets.SOURCE_SUPABASE_URL;
+  const sourceKey = secrets.SOURCE_SUPABASE_SERVICE_KEY;
+  if (!sourceUrl || !sourceKey) throw new Error("Source credentials are not configured");
+  return { sourceUrl, sourceKey };
+}
+
+async function readSourceIncidents(source: ReturnType<typeof createClient>, since: string): Promise<Incident[]> {
+  const incidents: Incident[] = [];
+
+  for (let pageStart = 0; ; pageStart += PAGE_SIZE) {
+    const { data, error } = await source
+      .from("threat_incidents")
+      .select(INCIDENT_COLUMNS)
+      .gte("published_at", since)
+      .order("published_at", { ascending: true })
+      .range(pageStart, pageStart + PAGE_SIZE - 1);
+
+    if (error) throw error;
+    const page = (data ?? []) as Incident[];
+    incidents.push(...page);
+    if (page.length < PAGE_SIZE) return incidents;
   }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
+
+  const destinationUrl = Deno.env.get("SUPABASE_URL");
+  const destinationKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!destinationUrl || !destinationKey) return jsonResponse({ error: "Sync service is not configured" }, 500);
+
+  const destination = createClient(destinationUrl, destinationKey);
+  const startedAt = new Date().toISOString();
+  let runId: string | null = null;
 
   try {
-    const destUrl = Deno.env.get("SUPABASE_URL")!;
-    const destKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const dest = createClient(destUrl, destKey);
+    const { data: run, error: runError } = await destination
+      .from("threat_sync_runs")
+      .insert({ source_id: SOURCE_ID, started_at: startedAt, status: "failed" })
+      .select("id")
+      .maybeSingle();
+    if (runError || !run?.id) throw new Error("Could not start sync run");
+    runId = run.id as string;
 
-    const { data: secretRows, error: secretErr } = await dest
-      .from("app_secrets")
-      .select("key, value")
-      .in("key", ["SOURCE_SUPABASE_URL", "SOURCE_SUPABASE_SERVICE_KEY"]);
-
-    if (secretErr) throw secretErr;
-
-    const secrets: Record<string, string> = {};
-    for (const row of secretRows ?? []) {
-      secrets[row.key] = row.value;
-    }
-
-    const sourceUrl = secrets["SOURCE_SUPABASE_URL"];
-    const sourceKey = secrets["SOURCE_SUPABASE_SERVICE_KEY"];
-
-    if (!sourceUrl || !sourceKey) {
-      return new Response(
-        JSON.stringify({ error: "Source Supabase credentials not configured in app_secrets table" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-
+    const { sourceUrl, sourceKey } = await readSecrets(destination);
     const source = createClient(sourceUrl, sourceKey);
 
-    const { data: latest, error: latestErr } = await dest
+    const { data: latest, error: latestError } = await destination
       .from("threat_incidents")
       .select("published_at")
       .order("published_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-
-    if (latestErr) throw latestErr;
+    if (latestError) throw latestError;
 
     const sinceDate = latest?.published_at
-      ? new Date(latest.published_at as string)
+      ? new Date(new Date(latest.published_at as string).getTime() - LOOKBACK_DAYS * 86400000)
       : new Date("2024-01-01T00:00:00Z");
+    const incidents = await readSourceIncidents(source, sinceDate.toISOString());
 
-    const { data: newIncidents, error: fetchErr } = await source
-      .from("threat_incidents")
-      .select("id, country, published_at, attack_type, title, source_url, latitude, longitude, severity, ai_summary")
-      .gte("published_at", sinceDate.toISOString())
-      .neq("country", "Unknown")
-      .order("published_at", { ascending: true })
-      .limit(500);
-
-    if (fetchErr) throw fetchErr;
-
-    if (!newIncidents || newIncidents.length === 0) {
-      return new Response(
-        JSON.stringify({ synced: 0, message: "No new incidents found", sinceDate: sinceDate.toISOString() }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-
-    let inserted = 0;
-    let skipped = 0;
-
-    for (const incident of newIncidents) {
-      const { error: upsertErr } = await dest
+    if (incidents.length > 0) {
+      const { error: upsertError } = await destination
         .from("threat_incidents")
-        .upsert(incident, { onConflict: "id" });
-
-      if (upsertErr) {
-        skipped++;
-      } else {
-        inserted++;
-      }
+        .upsert(incidents, { onConflict: "id" });
+      if (upsertError) throw upsertError;
     }
 
-    return new Response(
-      JSON.stringify({
-        synced: inserted,
-        skipped,
-        totalChecked: newIncidents.length,
-        sinceDate: sinceDate.toISOString(),
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err.message || "Sync failed" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    const completedAt = new Date().toISOString();
+    const { error: completeError } = await destination
+      .from("threat_sync_runs")
+      .update({
+        completed_at: completedAt,
+        status: "success",
+        records_seen: incidents.length,
+        records_written: incidents.length,
+        error_message: null,
+      })
+      .eq("id", runId);
+    if (completeError) throw completeError;
+
+    return jsonResponse({
+      sourceId: SOURCE_ID,
+      status: "success",
+      recordsSeen: incidents.length,
+      recordsWritten: incidents.length,
+      sinceDate: sinceDate.toISOString(),
+      sourceLatestPublished: incidents.at(-1)?.published_at ?? null,
+    });
+  } catch (error) {
+    console.error("threat incident sync failed", error);
+    if (runId) {
+      await destination
+        .from("threat_sync_runs")
+        .update({
+          completed_at: new Date().toISOString(),
+          status: "failed",
+          error_message: error instanceof Error ? error.message.slice(0, 240) : "Sync failed",
+        })
+        .eq("id", runId);
+    }
+    return jsonResponse({ error: "Threat incident sync failed" }, 502);
   }
 });
