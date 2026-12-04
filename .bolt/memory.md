@@ -17,16 +17,18 @@
 ## Decisions, constraints & rationale
 
 - Framework: Vite + React.
-- Sync pipeline: scheduled every 6 hours; fetches from an upstream source whose data currently ends 2024-11-21 (stale upstream, not a DB fault).
-- Sync cursor fix deployed: 2-day lookback window, paginated fetching (previous 500-row cap caused incomplete syncs due to `country = 'Unknown'` records), per-run sync result logging. Backfill succeeded: DB went 1239 → 1244 rows.
-- Deployment build failure fixed: build tooling (7 packages incl. Vite and build plugins) was in devDependencies but the deploy environment installs only production deps. Moved to production dependencies; both npm and pnpm lockfiles updated and verified consistent.
-- Sandbox builds abort at ~5913 modules transformed (exit 137) due to 3GB memory / no swap — environment limitation, not a code error; deploy environment has more memory. Memory-lean build settings already at minimum.
-- Backend build verified independently: shares page, OG image, fonts all bundled correctly.
-- Two pre-existing TypeScript type-check errors remain: one in the globe component, one in the defense page.
+- Sync pipeline: scheduled every 6 hours; upstream data currently ends 2024-11-21 (stale upstream, not a DB fault). Cursor fix deployed: 2-day lookback, paginated fetching (old 500-row cap missed `country = 'Unknown'` rows), per-run logging. Backfill succeeded: 1239 → 1244 rows.
+- Deployment build fixes, in sequence:
+  - Build tooling (Vite + build plugins, 7 packages) moved from devDependencies to production dependencies (deploy installs prod deps only); lockfiles updated.
+  - Deploy shell still failed with `vite: command not found` even after dep fix — deploy shell doesn't resolve binaries from `node_modules/.bin`. Build script now invokes tooling explicitly via `npx`/package-manager execution instead of bare `vite`.
+  - Build script runs frontend (`vite build` with `NODE_OPTIONS=--max-old-space-size=4096`), then bundles `server/_core/index.ts` via esbuild (ESM, packages external), then copies `server/fonts/*.ttf` to `dist/fonts/`.
+- Sandbox builds abort at ~5913 modules (exit 137) due to 3GB memory cap — environment limitation, not a code error; memory-lean settings already at minimum.
+- Backend build verified independently: shares page, OG image, fonts all bundle correctly.
+- Two pre-existing TypeScript type-check errors remain: globe component and defense page.
 
 ## Open questions & assumptions
 
-- Assumption: upstream source will resume posting data after 11/21; sync should pick it up automatically once fixed.
-- Unresolved: two pre-existing type-check errors (globe component, defense page) — need triage/fix.
+- Assumption: upstream source will resume posting data after 11/21; sync should pick it up automatically.
+- Unresolved: two type-check errors (globe, defense page) need triage.
 - Unresolved: whether UI should distinguish DB total vs. filtered count more clearly.
-- Pending: user to redeploy after dependency fix; watch for new deployment errors.
+- Pending: user to redeploy after `npx` fix; if a new error (not "vite not found") appears, it's the next layer to debug.
