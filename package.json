@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "dev:server": "NODE_ENV=development tsx watch server/_core/index.ts",
-    "build": "NAPI_RS_FORCE_WASI=false NODE_OPTIONS='--max-old-space-size=4096' npx vite build && npx esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist && mkdir -p dist/fonts && cp server/fonts/*.ttf dist/fonts/",
+    "build": "npm install --omit=dev --ignore-scripts --no-audit --no-fund --no-progress && NAPI_RS_FORCE_WASI=false NODE_OPTIONS='--max-old-space-size=4096' npx vite build && npx esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist && mkdir -p dist/fonts && cp server/fonts/*.ttf dist/fonts/",
     "start": "NODE_ENV=production node dist/index.js",
     "check": "tsc --noEmit",
     "format": "prettier --write .",
