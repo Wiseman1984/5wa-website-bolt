@@ -6,8 +6,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-const GDACS_RSS_URL = "https://www.gdacs.org/xml/rss.xml";
-const LOOKBACK_DAYS = 3;
 const MAX_ITEMS_PER_SOURCE = 200;
 
 type IncidentRow = {
@@ -28,92 +26,12 @@ function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
-function decodeXml(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .trim();
-}
-
-function readTag(item: string, tag: string): string | null {
-  const m = item.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i"));
-  return m ? decodeXml(m[1]) : null;
-}
-
-function stripHtml(html: string): string {
-  return html.replace(/<[^>]+>/g, " ").replace(/\s{2,}/g, " ").trim();
-}
-
 function hashId(prefix: string, value: string): string {
   let h = 0;
   for (let i = 0; i < value.length; i++) {
     h = (h * 31 + value.charCodeAt(i)) | 0;
   }
   return `${prefix}:${(h >>> 0).toString(16)}`;
-}
-
-// ---------- GDACS ----------
-
-type GdacsEvent = { type: string; label: string };
-
-const GDACS_EVENT_TYPES: Record<string, GdacsEvent> = {
-  EQ: { type: "earthquake", label: "Earthquake" },
-  TC: { type: "tropical cyclone", label: "Tropical cyclone" },
-  FL: { type: "flood", label: "Flood" },
-  VO: { type: "volcanic eruption", label: "Volcanic eruption" },
-  WF: { type: "wildfire", label: "Wildfire" },
-  DR: { type: "drought", label: "Drought" },
-};
-
-const ALERT_SEVERITY: Record<string, number> = { Green: 2, Orange: 5, Red: 8 };
-
-function parseGdacs(xml: string, fetchedAt: Date): IncidentRow[] {
-  const items = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)];
-  const cutoff = fetchedAt.getTime() - LOOKBACK_DAYS * 86400000;
-  const rows: IncidentRow[] = [];
-
-  for (const item of items.map((m) => m[1])) {
-    const guid = readTag(item, "guid");
-    const title = readTag(item, "title");
-    const link = readTag(item, "link");
-    if (!guid || !title) continue;
-
-    const eventCode = (readTag(item, "gdacs:eventtype") ?? guid.replace(/[0-9]+$/, "")).trim().toUpperCase();
-    const meta = GDACS_EVENT_TYPES[eventCode];
-    if (!meta) continue;
-
-    const fromDate = readTag(item, "gdacs:fromdate");
-    const publishedAt = fromDate ? new Date(fromDate) : new Date(readTag(item, "pubDate") ?? fetchedAt.toISOString());
-    if (Number.isNaN(publishedAt.getTime()) || publishedAt.getTime() < cutoff) continue;
-
-    const country = readTag(item, "gdacs:country") ?? "Unknown";
-    const point = readTag(item, "georss:point");
-    const [lat, lon] = point ? point.split(/\s+/).map(Number) : [NaN, NaN];
-    const alertLevel = readTag(item, "gdacs:alertlevel") ?? "Green";
-    const severityBase = ALERT_SEVERITY[alertLevel] ?? 2;
-    const severityMatch = readTag(item, "gdacs:severity")?.match(/value="([\d.]+)"/);
-    const description = readTag(item, "description");
-
-    rows.push({
-      external_id: `gdacs:${guid}`,
-      source_id: "gdacs",
-      country: country || "Unknown",
-      published_at: publishedAt.toISOString(),
-      attack_type: meta.type,
-      title,
-      source_url: link,
-      latitude: Number.isFinite(lat) ? lat : null,
-      longitude: Number.isFinite(lon) ? lon : null,
-      severity: severityMatch ? Math.min(10, Math.max(1, Math.round(severityBase + Math.log10(1 + Number(severityMatch[1])) * 2))) : severityBase,
-      ai_summary: description ? stripHtml(description).slice(0, 900) : null,
-    });
-  }
-  return rows.slice(0, MAX_ITEMS_PER_SOURCE);
 }
 
 // ---------- GDELT ----------
@@ -171,20 +89,8 @@ function parseGdelt(payload: { articles?: GdeltArticle[] }): IncidentRow[] {
 // ---------- Sync runner ----------
 
 async function runIncidentSync(database: ReturnType<typeof createClient>): Promise<{ source: string; seen: number; written: number; error?: string }> {
-  const fetchedAt = new Date();
   const rows: IncidentRow[] = [];
   const failures: string[] = [];
-
-  try {
-    const response = await fetch(GDACS_RSS_URL, { headers: { Accept: "application/rss+xml, application/xml" } });
-    if (response.ok) {
-      rows.push(...parseGdacs(await response.text(), fetchedAt));
-    } else {
-      failures.push(`gdacs: HTTP ${response.status}`);
-    }
-  } catch (error) {
-    failures.push(`gdacs: ${error instanceof Error ? error.message : "fetch failed"}`);
-  }
 
   // GDELT rate-limits aggressively (HTTP 429); one retry after a pause usually succeeds.
   await new Promise((r) => setTimeout(r, 3000));

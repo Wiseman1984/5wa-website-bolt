@@ -9,9 +9,17 @@
       "hasChanged": false,
       "hash": "583571a7cfea2ae4e299cd258769f6ed55e9f90e9b601849f0ec9b2ab946627f"
     },
+    "global-advisory-sync": {
+      "hasChanged": false,
+      "hash": "1dcea6853fbfe21dc15f82fe580c4fa93694cd3bf761480fc9593e7102c59706"
+    },
     "guardian-ai": {
       "hasChanged": false,
       "hash": "9b695bd318fc77a8152184c72568e43cb130c33f0d377a0ad9f23e5dd6bfcd3e"
+    },
+    "multi-source-sync": {
+      "hasChanged": false,
+      "hash": "000b21b667b64e4b0a1c05880be675e7a7c829bee602d51846f952aad50cb140"
     },
     "threat-sync": {
       "hasChanged": false,
@@ -20,14 +28,6 @@
     "verify-wallet": {
       "hasChanged": false,
       "hash": "20221078ee22bc456b588a1a1f4669f8a39a3c38fa1dce4ccaabfc081948314f"
-    },
-    "global-advisory-sync": {
-      "hasChanged": false,
-      "hash": "1dcea6853fbfe21dc15f82fe580c4fa93694cd3bf761480fc9593e7102c59706"
-    },
-    "multi-source-sync": {
-      "hasChanged": false,
-      "hash": "491ae4fc96fa6df2cd7105567d67d970815090a6661e85ce5d42557a6ce7522c"
     }
   }
 }
