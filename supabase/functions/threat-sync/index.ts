@@ -100,6 +100,14 @@ Deno.serve(async (req: Request) => {
       : new Date("2024-01-01T00:00:00Z");
     const incidents = await readSourceIncidents(source, sinceDate.toISOString());
 
+    const incidentIds = incidents.map((incident) => incident.id);
+    const { data: existingRows, error: existingError } = incidentIds.length > 0
+      ? await destination.from("threat_incidents").select("id").in("id", incidentIds)
+      : { data: [], error: null };
+    if (existingError) throw existingError;
+
+    const existingIds = new Set((existingRows ?? []).map((row) => row.id as string));
+
     if (incidents.length > 0) {
       const { error: upsertError } = await destination
         .from("threat_incidents")
@@ -107,6 +115,7 @@ Deno.serve(async (req: Request) => {
       if (upsertError) throw upsertError;
     }
 
+    const recordsWritten = incidents.filter((incident) => !existingIds.has(incident.id)).length;
     const completedAt = new Date().toISOString();
     const { error: completeError } = await destination
       .from("threat_sync_runs")
@@ -114,7 +123,7 @@ Deno.serve(async (req: Request) => {
         completed_at: completedAt,
         status: "success",
         records_seen: incidents.length,
-        records_written: incidents.length,
+        records_written: recordsWritten,
         error_message: null,
       })
       .eq("id", runId);
@@ -124,7 +133,7 @@ Deno.serve(async (req: Request) => {
       sourceId: SOURCE_ID,
       status: "success",
       recordsSeen: incidents.length,
-      recordsWritten: incidents.length,
+      recordsWritten,
       sinceDate: sinceDate.toISOString(),
       sourceLatestPublished: incidents.at(-1)?.published_at ?? null,
     });
