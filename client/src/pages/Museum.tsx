@@ -10,6 +10,20 @@ import { usePageMeta } from "@/hooks/usePageMeta";
 
 const INCIDENT_PAGE_SIZE = 1000;
 
+// Syndicated stories (different URLs, identical headline) arrive as separate rows;
+// keep only the earliest row per normalized title so one event appears once.
+function dedupeByTitle(incidents: ThreatIncident[]): ThreatIncident[] {
+  const seenTitles = new Map<string, ThreatIncident>();
+  for (const incident of incidents) {
+    const titleKey = incident.title.trim().toLowerCase().replace(/\s+/g, " ");
+    const existing = seenTitles.get(titleKey);
+    if (!existing || incident.published_at.localeCompare(existing.published_at) < 0) {
+      seenTitles.set(titleKey, incident);
+    }
+  }
+  return Array.from(seenTitles.values());
+}
+
 async function fetchAllIncidents(): Promise<ThreatIncident[]> {
   const allIncidents: ThreatIncident[] = [];
   let pageStart = 0;
@@ -52,7 +66,7 @@ export default function Museum() {
       .then((data) => {
         if (cancelled) return;
 
-        const nextIncidents = filterPhysicalSecurityIncidents(data);
+        const nextIncidents = dedupeByTitle(filterPhysicalSecurityIncidents(data));
         setIncidents(nextIncidents);
         setTimelineIncidents(nextIncidents);
         setFilteredIncidents(nextIncidents);

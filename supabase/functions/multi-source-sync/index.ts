@@ -37,9 +37,16 @@ function hashId(prefix: string, value: string): string {
 // ---------- GDELT ----------
 
 // Physical-security keyword filter, mirroring shared/threatRelevance.ts intent.
-const GDELT_QUERY = `(kidnapping OR "armed robbery" OR "home invasion" OR carjacking OR "physical assault" OR "wrench attack" OR extortion OR hostage) sourcelang:english`;
+// Two adjacent groups AND together in GDELT syntax: the article must match both a
+// crypto term and a physical-attack term. Keeps celebrity/political crime noise out.
+const GDELT_QUERY = `(crypto OR cryptocurrency OR bitcoin OR ethereum OR wallet) (kidnapping OR abduction OR "armed robbery" OR "home invasion" OR carjacking OR extortion OR hostage OR "wrench attack" OR "physical assault") sourcelang:english`;
 
-const GDELT_TITLE_DENYLIST = /(court|lawsuit|sentenc|verdict|trial|convict|arrest|charged|indict|parole|appeal|election|protest permit|memorial|anniversary|documentary|podcast|review|opinion)/i;
+const GDELT_TITLE_DENYLIST = /(court|lawsuit|sentenc|verdict|trial|convict|arrest|charged|indict|parole|appeal|election|protest permit|memorial|anniversary|documentary|podcast|review|opinion|obit|dies at|letters to the editor|outage|price prediction|market analysis|white house|senate|congress|governor|mayor|president(?:ial)?|summit|sanction|tariff|embassy)/i;
+
+// The GDELT query matches articles mentioning crypto anywhere in the body, but an
+// article is only relevant to 5WA when the headline itself carries the crypto angle;
+// this is what keeps political pieces that merely graze "extortion" out.
+const GDELT_TITLE_REQUIRE = /(crypto|bitcoin|btc|ethereum|wallet|blockchain|digital assets?|coin)/i;
 
 function mapGdeltAttackType(title: string): string {
   const t = title.toLowerCase();
@@ -60,9 +67,17 @@ type GdeltArticle = {
 
 function parseGdelt(payload: { articles?: GdeltArticle[] }): IncidentRow[] {
   const rows: IncidentRow[] = [];
+  const seenTitles = new Set<string>();
   for (const article of payload.articles ?? []) {
     if (!article.url || !article.title || !article.seendate) continue;
     if (GDELT_TITLE_DENYLIST.test(article.title)) continue;
+    if (!GDELT_TITLE_REQUIRE.test(article.title)) continue;
+
+    // Syndicated copies of one story carry different URLs but identical headlines;
+    // keep only the first copy so one event becomes one row.
+    const titleKey = article.title.trim().toLowerCase().replace(/\s+/g, " ");
+    if (seenTitles.has(titleKey)) continue;
+    seenTitles.add(titleKey);
 
     const seen = new Date(
       `${article.seendate.slice(0, 4)}-${article.seendate.slice(4, 6)}-${article.seendate.slice(6, 8)}T${article.seendate.slice(9, 11)}:${article.seendate.slice(11, 13)}:${article.seendate.slice(13, 15)}Z`
@@ -92,12 +107,13 @@ async function runIncidentSync(database: ReturnType<typeof createClient>): Promi
   const rows: IncidentRow[] = [];
   const failures: string[] = [];
 
-  // GDELT rate-limits aggressively (HTTP 429); one retry after a pause usually succeeds.
+  // GDELT rate-limits aggressively (HTTP 429) and its cooldown can span minutes,
+  // so retry up to 3 times with generous spacing between attempts.
   await new Promise((r) => setTimeout(r, 3000));
   let gdeltStatus = "";
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(GDELT_QUERY)}&mode=artlist&maxrecords=${MAX_ITEMS_PER_SOURCE}&timespan=24H&format=json`;
+      const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(GDELT_QUERY)}&mode=artlist&maxrecords=${MAX_ITEMS_PER_SOURCE}&timespan=72H&format=json`;
       const response = await fetch(url, { headers: { Accept: "application/json" } });
       gdeltStatus = `HTTP ${response.status}`;
       if (response.ok) {
@@ -108,7 +124,7 @@ async function runIncidentSync(database: ReturnType<typeof createClient>): Promi
     } catch (error) {
       gdeltStatus = error instanceof Error ? error.message : "fetch failed";
     }
-    if (attempt === 0) await new Promise((r) => setTimeout(r, 20000));
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 60000));
   }
   if (gdeltStatus) failures.push(`gdelt: ${gdeltStatus}`);
 
