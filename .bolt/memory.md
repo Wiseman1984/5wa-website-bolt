@@ -5,7 +5,7 @@
 - Data monitoring app for physical security incidents ("實體安全事件"), backed by an existing Supabase database (already provisioned — do not re-setup).
 - Audience tracks incident record counts, sync freshness, and filtered views (DB total vs. filtered display counts differ by design).
 - Includes a globe component (地球儀) and a defense page (防禦頁).
-- Recently added heavyweight features: map, 3D globe, share-image (OG) generator — increases build complexity.
+- Heavyweight features present: map, 3D globe, share-image (OG) generator — increases build complexity.
 
 ## Brand personality & voice
 
@@ -13,29 +13,33 @@
 
 ## Visual design & UX direction
 
-- UI displays filtered record counts (e.g., 1122 filtered vs. 1244 total DB rows); consider surfacing both (e.g., "總數 1,244 / 篩選後 1,122") to avoid user confusion between "missing data" and "filtered view". Offer to add this was made; user response pending.
+- UI currently shows only filtered counts (e.g., 1122); proposal made to display both DB total and filtered count side by side ("總數 1,244 / 篩選後 1,122") to avoid users mistaking filtered views for missing data. User response pending.
 
 ## Decisions, constraints & rationale
 
 - Framework: Vite + React.
-- Sync pipeline: scheduled every 6 hours via DB cron, fetching directly from upstream news source (does NOT involve GitHub). Confirmed healthy: recent runs succeed, per-run logging, daily writes occurring; DB total is 1,244 rows (was 1,122 pre-backfill). Cursor fix deployed: 2-day lookback, paginated fetching (old 500-row cap missed `country = 'Unknown'` rows). Backfill succeeded: 1239 → 1244 rows.
-- Upstream source stopped publishing after 2024-11-21 (stale upstream, not a sync fault). Each sync now sees ~13 unchanged records (sees 13, writes 13) — further evidence source is frozen, not sync breakage. Sync will auto-resume when source updates.
-- User confusion pattern: seeing "1122" in UI led them to suspect GitHub integration was broken; clarified filtered-vs-total distinction and that GitHub isn't part of the data pipeline.
+- Sync pipeline: DB cron every 6 hours, fetching directly from an upstream news source (GitHub is NOT part of the pipeline — user previously suspected it was).
+- Sync status verified healthy: per-run logging succeeds, daily writes occurring, DB total 1,244 rows (backfill from 1,122 succeeded; cursor fix: 2-day lookback + pagination for `country = 'Unknown'` rows).
+- Upstream source stopped publishing after 2026-11-21 — confirmed twice: (1) each sync sees ~13 unchanged records; (2) direct query of the upstream database returns a healthy API response but data frozen at 11/21. Sync will auto-resume when the source updates.
+- Supabase integrity audit (in response to user worry that someone altered their DB, causing the month-long news gap):
+  - Source URL and source service key unchanged since creation (2026/09/22); no `updated_at` changes.
+  - `threat-sync` function enabled; 6-hour cron schedule intact and active; all recent syncs succeeded.
+  - `threat_incidents` intact at 1,244 rows; latest event still 2026-11-21.
+  - Only recent DB change: 2026/12/04 addition of sync observability/logging feature — not a source modification.
+  - Supabase catalogs don't reveal operator identity, so "who" can't be determined; but no evidence of tampering. Conclusion: upstream supplier stopped producing data, not a Supabase fault.
 - Deployment build fixes, in sequence:
-  - Build tooling moved from devDependencies to production dependencies; lockfiles updated.
-  - Deploy shell doesn't resolve binaries from `node_modules/.bin` → build script invokes tooling explicitly via `npx`/package-manager execution instead of bare `vite`.
-  - Deploy environment may not install project deps at all → build script now installs required packages as its first step, before bundling.
-  - Build script: install deps → `vite build` (with `NODE_OPTIONS=--max-old-space-size=4096`) → bundle `server/_core/index.ts` via esbuild (ESM, packages external) → copy `server/fonts/*.ttf` to `dist/fonts/`.
-- Deployment runs in Bolt's browser-based WebContainer environment (platform-controlled, changes over time); previously deployed on Manus WebDev hosting. Recent break root causes: platform environment change + project grew heavier. Plan tier is unrelated to deploys.
-- All build fixes make the build script self-sufficient rather than relying on environment defaults.
-- Latest fix verified locally: 577 packages auto-installed, build starts; aborts at ~5913 modules (exit 137) due to local sandbox 3GB memory cap — deploy environment unaffected.
-- Backend build verified independently: shares page, OG image, fonts all bundle correctly.
-- Two pre-existing TypeScript type-check errors remain: globe component and defense page.
+  - Build tooling moved to production dependencies; lockfiles updated.
+  - Deploy shell doesn't resolve `node_modules/.bin` → build invokes tooling via explicit `npx`/package-manager execution.
+  - Deploy env may skip dependency install → build script installs packages first.
+  - Build script: install deps → `vite build` (`NODE_OPTIONS=--max-old-space-size=4096`) → esbuild bundle `server/_core/index.ts` (ESM, packages external) → copy `server/fonts/*.ttf` to `dist/fonts/`.
+- Deploys run in Bolt's browser-based WebContainer (platform-controlled, changes over time); previously on Manus WebDev hosting. Plan tier is irrelevant. Build script made self-sufficient rather than relying on environment defaults.
+- Latest local verification: install + build start OK; aborts ~5913 modules (exit 137) due to local sandbox 3GB cap — deploy environment unaffected. Backend bundle (shares page, OG image, fonts) verified independently.
+- Two pre-existing TypeScript errors remain (globe, defense page).
 
 ## Open questions & assumptions
 
-- Assumption: upstream source will resume posting data after 11/21; sync will pick it up automatically.
-- Assumption: prior Bolt deploys succeeded on an older platform environment (user's recollection; no records to confirm).
+- Assumption: upstream source will resume posting after 2026-11-21; sync picks it up automatically. User informed that the gap is upstream-side; no signs of Supabase tampering.
+- Assumption: prior Bolt deploys succeeded on an older platform environment (user's recollection; unverified).
 - Unresolved: two type-check errors (globe, defense page) need triage.
-- Pending: user to redeploy after deps-install-in-build fix; if a new error appears (not missing-tool errors), it's the next layer to debug.
-- Pending: user response on whether to display "DB total vs. filtered count" side by side in UI.
+- Pending: user redeploy after deps-install-in-build fix; new non-tooling errors would be the next debug layer.
+- Pending: user decision on displaying "DB total vs. filtered count" in UI.
