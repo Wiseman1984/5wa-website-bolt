@@ -20,6 +20,14 @@
     "verify-wallet": {
       "hasChanged": false,
       "hash": "20221078ee22bc456b588a1a1f4669f8a39a3c38fa1dce4ccaabfc081948314f"
+    },
+    "global-advisory-sync": {
+      "hasChanged": false,
+      "hash": "1dcea6853fbfe21dc15f82fe580c4fa93694cd3bf761480fc9593e7102c59706"
+    },
+    "multi-source-sync": {
+      "hasChanged": false,
+      "hash": "491ae4fc96fa6df2cd7105567d67d970815090a6661e85ce5d42557a6ce7522c"
     }
   }
 }

@@ -12,3 +12,9 @@ verify_jwt = false
 
 [functions.verify-wallet]
 verify_jwt = false
+
+[functions.multi-source-sync]
+verify_jwt = false
+
+[functions.global-advisory-sync]
+verify_jwt = false
