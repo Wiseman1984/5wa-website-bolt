@@ -49,12 +49,12 @@ const PAGE_META: Record<string, PageMeta> = {
   "/": {
     title: "$5 Wrench Attack | Proof of Build, Proof of Helmet",
     description:
-      "The hardest-working meme in crypto. Real-time threat globe, Wrenchy AI, and a skull hardness quiz. Don't get hit by a $5 wrench.",
+      "The hardest-working meme in crypto. A live physical threat globe and a skull hardness quiz. Don't get hit by a $5 wrench.",
     ogImage: `${BASE_URL}/og-default.png?v=6`,
     url: `${BASE_URL}/`,
   },
   "/defense-hub": {
-    title: "$5WA Defense Hub | Skull Check & Wrenchy AI",
+    title: "$5WA Defense Hub | Skull Check & Helmet Toolkit",
     description: "Take the $5WA Skull Check, see your helmet level, and learn practical physical security habits.",
     url: `${BASE_URL}/defense-hub`,
   },

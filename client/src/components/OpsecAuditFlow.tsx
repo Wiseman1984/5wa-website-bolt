@@ -58,7 +58,7 @@ export default function OpsecAuditFlow({ regionId, scenarioId }: OpsecAuditFlowP
       <div className="mt-6 flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 p-4">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
         <p className="text-xs leading-relaxed text-slate-400">
-          Skull Check is the Defense Hub's single quiz and scoring flow. This panel stays focused on travel context, while Wrenchy AI explains the guidance and answers follow-up questions.
+          This assessment reads the region and activity you selected above and scores the matching risks. Review your setup after every trip or routine change.
         </p>
       </div>
     </section>

@@ -8,7 +8,6 @@ import {
   MapPinned,
   Route,
   ShieldAlert,
-  ArrowRight,
   BrainCircuit,
 } from "lucide-react";
 import {
@@ -19,7 +18,6 @@ import {
   type OpsecRiskLevel,
   type OpsecScenarioId,
 } from "@shared/opsecGuide";
-import { buildGuardianHref } from "@shared/guardianContext";
 import { getOpsecUiCopy } from "@shared/opsecUi";
 import { useLanguage } from "@/contexts/LanguageContext";
 import OfficialTravelAdvisory from "@/components/OfficialTravelAdvisory";
@@ -215,27 +213,16 @@ export default function LocationOpsecGuide({ onContextChange }: LocationOpsecGui
         </div>
 
         <div className="mt-6 overflow-hidden rounded-2xl border border-cyan-500/25 bg-[#050b14]/95 shadow-[0_0_42px_rgba(6,182,212,0.09)]">
-          <div className="grid gap-5 p-5 md:grid-cols-[1fr_auto] md:items-center md:p-7">
-            <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/10">
-                <BrainCircuit className="h-5 w-5 text-cyan-300" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-lg font-bold text-slate-50">{copy.continueTitle}</h3>
-                  <span className="rounded-full border border-green-500/25 bg-green-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-green-300">{copy.readOnlyBeta}</span>
-                </div>
-                <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
-                  {copy.continuePrefix} <strong className="text-slate-200">{guide.region.label}</strong> {copy.continueMiddle} <strong className="text-slate-200">{guide.scenario.label}</strong> {copy.continueSuffix}
-                </p>
-              </div>
+          <div className="flex items-start gap-4 p-5 md:p-7">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/10">
+              <BrainCircuit className="h-5 w-5 text-cyan-300" />
             </div>
-            <a
-              href={buildGuardianHref(regionId, scenarioId, language)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-5 py-3 text-sm font-bold text-cyan-200 transition hover:border-cyan-300 hover:bg-cyan-500/20 active:scale-[0.97]"
-            >
-              {copy.openGuardian} <ArrowRight className="h-4 w-4" />
-            </a>
+            <div>
+              <h3 className="text-lg font-bold text-slate-50">Keep hardening</h3>
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
+                Your context is set to <strong className="text-slate-200">{guide.region.label}</strong> and <strong className="text-slate-200">{guide.scenario.label}</strong>. The security assessment below scores your setup and lists the fixes that matter most.
+              </p>
+            </div>
           </div>
         </div>
       </div>

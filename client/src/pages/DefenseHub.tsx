@@ -1,16 +1,14 @@
 import { useState } from "react";
-import { CheckCircle2, Loader2, MapPin, ShieldCheck, Wallet } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, Wallet } from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import LocationOpsecGuide from "@/components/LocationOpsecGuide";
 import OpsecAuditFlow from "@/components/OpsecAuditFlow";
-import GuardianAiPanel from "@/components/GuardianAiPanel";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { useSolanaHolder } from "@/hooks/useSolanaHolder";
 import { useWalletContext } from "@/lib/walletProvider";
-import { OPSEC_REGIONS, OPSEC_SCENARIOS, getOpsecGuide, type OpsecRegionId, type OpsecScenarioId } from "@shared/opsecGuide";
+import type { OpsecRegionId, OpsecScenarioId } from "@shared/opsecGuide";
 import { buildQuizSession } from "@shared/quizData";
-import { parseGuardianContext } from "@shared/guardianContext";
 import { useMemo } from "react";
 
 type TierCard = {
@@ -63,10 +61,10 @@ function shareOnX(score: number, total: number, tier: TierCard) {
 }
 
 export default function DefenseHub() {
-  usePageMeta({ title: "$5WA Defense Hub | Skull Check & Wrenchy AI", description: "Interactive physical security tools for crypto holders.", url: "https://5wa.io/defense-hub" });
-  const [tab, setTab] = useState<"skull" | "wrenchy" | "helmet">(() => {
+  usePageMeta({ title: "$5WA Defense Hub | Skull Check & Helmet Toolkit", description: "Interactive physical security tools for crypto holders.", url: "https://5wa.io/defense-hub" });
+  const [tab, setTab] = useState<"skull" | "helmet">(() => {
     const tabParam = new URLSearchParams(window.location.search).get("tab");
-    return tabParam === "wrenchy" || tabParam === "helmet" ? tabParam : "skull";
+    return tabParam === "helmet" ? "helmet" : "skull";
   });
   return (
     <div className="min-h-screen bg-[#030712] text-slate-100">
@@ -75,17 +73,16 @@ export default function DefenseHub() {
         <div className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">Defense Hub</p>
           <h1 className="mt-3 text-5xl font-black">Harden your skull.</h1>
-          <p className="mt-4 text-slate-400">One place for the Skull Check, Wrenchy AI, and practical Helmet Toolkit.</p>
+          <p className="mt-4 text-slate-400">One place for the Skull Check and the practical Helmet Toolkit.</p>
         </div>
         <div className="mt-9 flex flex-wrap gap-2">
-          {([["skull", "Skull Check"], ["wrenchy", "Wrenchy AI"], ["helmet", "Helmet Toolkit"]] as const).map(([key, label]) => (
-            <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-4 py-3 text-sm font-bold ${tab === key ? "bg-cyan-300 text-black" : "border border-white/10 bg-white/5 text-slate-300"}`}>{label}</button>
+          {(["skull", "helmet"] as const).map((key) => (
+            <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-4 py-3 text-sm font-bold ${tab === key ? "bg-cyan-300 text-black" : "border border-white/10 bg-white/5 text-slate-300"}`}>{key === "skull" ? "Skull Check" : "Helmet Toolkit"}</button>
           ))}
         </div>
         <div className="mt-6">
           {tab === "skull" && <SkullCheck />}
-          {tab === "wrenchy" && <WrenchyAi />}
-          {tab === "helmet" && <LocationOpsecGuide />}
+          {tab === "helmet" && <HelmetToolkit />}
         </div>
       </main>
       <Footer />
@@ -206,47 +203,16 @@ function HolderStamp({ holder }: { holder: ReturnType<typeof useSolanaHolder> })
   );
 }
 
-function WrenchyAi() {
-  const initialContext = parseGuardianContext(window.location.search);
-  const [regionId, setRegionId] = useState<OpsecRegionId>(initialContext.regionId);
-  const [scenarioId, setScenarioId] = useState<OpsecScenarioId>(initialContext.scenarioId);
-  const guide = getOpsecGuide(regionId, scenarioId, "en");
+function HelmetToolkit() {
+  const [context, setContext] = useState<{ regionId: OpsecRegionId; scenarioId: OpsecScenarioId }>({
+    regionId: "global",
+    scenarioId: "daily-routine",
+  });
 
   return (
     <div className="space-y-6">
-      {/* Single global context — shared by audit flow and AI */}
-      <div className="rounded-2xl border border-cyan-400/20 bg-[#07101d] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">OpSec Context</p>
-            <p className="mt-0.5 text-xs text-slate-500">Used by the audit flow and Wrenchy AI below.</p>
-          </div>
-          <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-1.5 text-xs font-bold text-slate-300">
-            <MapPin className="h-3.5 w-3.5 text-cyan-400" />
-            {guide.region.label} · {guide.scenario.label}
-          </div>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1.5 text-xs font-medium text-slate-400">
-            Region
-            <select value={regionId} onChange={(e) => setRegionId(e.target.value as OpsecRegionId)} className="mt-1.5 block w-full rounded-lg border border-cyan-400/25 bg-[#050b14] px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-400">
-              {OPSEC_REGIONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-            </select>
-          </label>
-          <label className="space-y-1.5 text-xs font-medium text-slate-400">
-            Activity
-            <select value={scenarioId} onChange={(e) => setScenarioId(e.target.value as OpsecScenarioId)} className="mt-1.5 block w-full rounded-lg border border-cyan-400/25 bg-[#050b14] px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-400">
-              {OPSEC_SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-          </label>
-        </div>
-      </div>
-
-      {/* Context risk guidance — reads the shared context */}
-      <OpsecAuditFlow regionId={regionId} scenarioId={scenarioId} />
-
-      {/* Wrenchy AI — reads same context from props */}
-      <GuardianAiPanel regionId={regionId} scenarioId={scenarioId} language="en" />
+      <LocationOpsecGuide onContextChange={setContext} />
+      <OpsecAuditFlow regionId={context.regionId} scenarioId={context.scenarioId} />
     </div>
   );
 }
