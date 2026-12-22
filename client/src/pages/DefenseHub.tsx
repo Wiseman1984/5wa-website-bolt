@@ -211,7 +211,7 @@ function HelmetToolkit() {
 
   return (
     <div className="space-y-6">
-      <LocationOpsecGuide onContextChange={setContext} />
+      <LocationOpsecGuide language="en" onContextChange={setContext} />
       <OpsecAuditFlow regionId={context.regionId} scenarioId={context.scenarioId} />
     </div>
   );

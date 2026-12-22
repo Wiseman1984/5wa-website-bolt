@@ -19,6 +19,7 @@ import {
   type OpsecScenarioId,
 } from "@shared/opsecGuide";
 import { getOpsecUiCopy } from "@shared/opsecUi";
+import type { Language } from "@shared/i18n";
 import { useLanguage } from "@/contexts/LanguageContext";
 import OfficialTravelAdvisory from "@/components/OfficialTravelAdvisory";
 
@@ -49,10 +50,12 @@ function ActionList({ items, accent = "cyan" }: { items: string[]; accent?: "cya
 
 export interface LocationOpsecGuideProps {
   onContextChange?: (context: { regionId: OpsecRegionId; scenarioId: OpsecScenarioId }) => void;
+  language?: Language;
 }
 
-export default function LocationOpsecGuide({ onContextChange }: LocationOpsecGuideProps) {
-  const { language } = useLanguage();
+export default function LocationOpsecGuide({ onContextChange, language: languageOverride }: LocationOpsecGuideProps) {
+  const { language: contextLanguage } = useLanguage();
+  const language = languageOverride ?? contextLanguage;
   const [regionId, setRegionId] = useState<OpsecRegionId>("global");
   const [scenarioId, setScenarioId] = useState<OpsecScenarioId>("daily-routine");
   const [country, setCountry] = useState<string | null>(null);
