@@ -6,7 +6,7 @@ import { WalletModal } from "@/components/WalletModal";
 
 const navItems = [
   { label: "Home", href: "/" },
-  { label: "Museum", href: "/museum" },
+  { label: "Threat Map", href: "/#threat-map" },
   { label: "Defense Hub", href: "/defense-hub" },
   { label: "Roadmap & Manifesto", href: "/roadmap" },
 ];
@@ -18,6 +18,16 @@ function navigate(href: string) {
 
 function shortenAddress(addr: string): string {
   return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
+}
+
+function handleNavClick(href: string) {
+  if (href.startsWith("/#")) {
+    const id = href.slice(2);
+    navigate("/");
+    window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }), 0);
+    return;
+  }
+  navigate(href);
 }
 
 export default function Navigation() {
@@ -35,7 +45,7 @@ export default function Navigation() {
           <span className="hidden text-sm font-bold tracking-wide text-[var(--text-primary)] sm:inline">$5 Wrench Attack</span>
         </a>
         <div className="hidden items-center gap-7 lg:flex">
-          {navItems.map((item) => <a key={item.href} href={item.href} onClick={(event) => { event.preventDefault(); navigate(item.href); }} className="text-sm font-semibold text-[var(--text-secondary)] transition hover:text-[var(--brand-cyan)]">{item.label}</a>)}
+          {navItems.map((item) => <a key={item.href} href={item.href} onClick={(event) => { event.preventDefault(); handleNavClick(item.href); }} className="text-sm font-semibold text-[var(--text-secondary)] transition hover:text-[var(--brand-cyan)]">{item.label}</a>)}
         </div>
         <div className="flex items-center gap-2">
           <div className="hidden items-center gap-1 sm:flex" aria-label="Community links">
@@ -63,7 +73,7 @@ export default function Navigation() {
           <button onClick={() => setOpen((value) => !value)} className="rounded-lg p-2 text-slate-200 hover:bg-white/5 lg:hidden" aria-label="Toggle navigation">{open ? <X /> : <Menu />}</button>
         </div>
       </div>
-      {open && <div className="border-t border-cyan-400/15 bg-[#07101d] px-4 py-4 lg:hidden">{navItems.map((item) => <a key={item.href} href={item.href} onClick={(event) => { event.preventDefault(); navigate(item.href); setOpen(false); }} className="block border-b border-white/5 py-3 text-sm font-semibold text-slate-300 last:border-0">{item.label}</a>)}
+      {open && <div className="border-t border-cyan-400/15 bg-[#07101d] px-4 py-4 lg:hidden">{navItems.map((item) => <a key={item.href} href={item.href} onClick={(event) => { event.preventDefault(); handleNavClick(item.href); setOpen(false); }} className="block border-b border-white/5 py-3 text-sm font-semibold text-slate-300 last:border-0">{item.label}</a>)}
         <div className="mt-3 flex flex-col gap-3 border-t border-white/5 pt-3">
           {connected && publicKey ? (
             <>
