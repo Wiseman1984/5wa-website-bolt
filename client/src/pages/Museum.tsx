@@ -1,94 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useState, useMemo } from "react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import ThreatGlobe from "@/components/ThreatGlobe";
-import ThreatDashboard, { type ThreatIncident } from "@/components/ThreatDashboard";
+import ThreatDashboard from "@/components/ThreatDashboard";
 import TimelineSlider from "@/components/TimelineSlider";
-import { supabase } from "@/lib/supabase";
-import { filterPhysicalSecurityIncidents } from "@shared/threatRelevance";
+import { useThreatIncidents } from "@/hooks/useThreatIncidents";
 import { usePageMeta } from "@/hooks/usePageMeta";
-
-const INCIDENT_PAGE_SIZE = 1000;
-
-// Syndicated stories (different URLs, identical headline) arrive as separate rows;
-// keep only the earliest row per normalized title so one event appears once.
-function dedupeByTitle(incidents: ThreatIncident[]): ThreatIncident[] {
-  const seenTitles = new Map<string, ThreatIncident>();
-  for (const incident of incidents) {
-    const titleKey = incident.title.trim().toLowerCase().replace(/\s+/g, " ");
-    const existing = seenTitles.get(titleKey);
-    if (!existing || incident.published_at.localeCompare(existing.published_at) < 0) {
-      seenTitles.set(titleKey, incident);
-    }
-  }
-  return Array.from(seenTitles.values());
-}
-
-async function fetchAllIncidents(): Promise<ThreatIncident[]> {
-  const allIncidents: ThreatIncident[] = [];
-  let pageStart = 0;
-
-  while (true) {
-    const { data, error } = await supabase
-      .from("threat_incidents")
-      .select("id, country, published_at, attack_type, title, source_url, latitude, longitude, severity, ai_summary")
-      .neq("country", "Unknown")
-      .order("published_at", { ascending: false })
-      .range(pageStart, pageStart + INCIDENT_PAGE_SIZE - 1);
-
-    if (error) {
-      throw error;
-    }
-
-    const page = (data ?? []) as ThreatIncident[];
-    allIncidents.push(...page);
-
-    if (page.length < INCIDENT_PAGE_SIZE) {
-      return allIncidents;
-    }
-
-    pageStart += INCIDENT_PAGE_SIZE;
-  }
-}
 
 export default function Museum() {
   usePageMeta({ title: "$5WA Museum | Physical Threat Globe", description: "A live museum of physical security incidents targeting crypto holders.", url: "https://5wa.io/museum" });
-  const [incidents, setIncidents] = useState<ThreatIncident[]>([]);
-  const [timelineIncidents, setTimelineIncidents] = useState<ThreatIncident[]>([]);
-  const [filteredIncidents, setFilteredIncidents] = useState<ThreatIncident[]>([]);
+  const {
+    incidents,
+    timelineIncidents,
+    filteredIncidents,
+    setTimelineIncidents,
+    setFilteredIncidents,
+    error: loadError,
+  } = useThreatIncidents();
   const [showDrawer, setShowDrawer] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void fetchAllIncidents()
-      .then((data) => {
-        if (cancelled) return;
-
-        const nextIncidents = dedupeByTitle(filterPhysicalSecurityIncidents(data));
-        setIncidents(nextIncidents);
-        setTimelineIncidents(nextIncidents);
-        setFilteredIncidents(nextIncidents);
-      })
-      .catch((error: unknown) => {
-        console.error("Failed to load museum incidents", error);
-        if (!cancelled) setLoadError(true);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleTimeFilter = useCallback((nextIncidents: ThreatIncident[]) => {
-    setTimelineIncidents(nextIncidents);
-    setFilteredIncidents(nextIncidents);
-  }, []);
-
-  const handleFilterChange = useCallback((nextIncidents: ThreatIncident[]) => {
-    setFilteredIncidents(nextIncidents);
-  }, []);
 
   const zones = useMemo(() => new Set(filteredIncidents.map((incident) => incident.country)).size, [filteredIncidents]);
   const recentThreats = useMemo(() => filteredIncidents.filter((incident) => new Date(incident.published_at).getTime() > Date.now() - 30 * 86400000).length, [filteredIncidents]);
@@ -120,10 +49,10 @@ export default function Museum() {
           <Metric label="Active Threat Zones" value={zones} />
         </div>
 
-        <TimelineSlider incidents={incidents} onTimeFilter={handleTimeFilter} />
+        <TimelineSlider incidents={incidents} onTimeFilter={setTimelineIncidents} />
         <ThreatGlobe incidents={filteredIncidents} />
         <div className="mt-4">
-          <ThreatDashboard incidents={timelineIncidents} filteredIncidents={filteredIncidents} onFilterChange={handleFilterChange} />
+          <ThreatDashboard incidents={timelineIncidents} filteredIncidents={filteredIncidents} onFilterChange={setFilteredIncidents} />
         </div>
 
         {showDrawer && (
