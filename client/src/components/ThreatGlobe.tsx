@@ -166,6 +166,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
   const viewMode = forcedViewMode ?? internalViewMode;
   const [transitioning, setTransitioning] = useState(false);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; incident: ThreatIncident } | null>(null);
+  const [globeReady, setGlobeReady] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const globeRef = useRef<any>(null);
   const pointsDataRef = useRef<GlobePoint[]>([]);
@@ -272,9 +273,10 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
     }
   }, [pointsData, viewMode]);
 
-  // Initialize globe
+  // Keep the globe mounted while Flat Map is active so returning to it is immediate.
   useEffect(() => {
-    if (viewMode !== "globe" || !globeContainerRef.current) return;
+    if (!globeContainerRef.current) return;
+    setGlobeReady(false);
 
     // Dynamic import to avoid SSR issues
     let mounted = true;
@@ -443,6 +445,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
 
       globeRef.current = globe;
       globe.pointsData(pointsDataRef.current).ringsData(pointsDataRef.current);
+      setGlobeReady(true);
     }).catch((error) => {
       console.error("Failed to initialize Threat Globe", error);
     });
@@ -456,7 +459,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
       }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, dimensions.width, dimensions.height]);
+  }, [dimensions.width, dimensions.height]);
 
   // Initialize Mapbox flat map
   useEffect(() => {
@@ -857,6 +860,11 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
           className={`absolute inset-0 flex items-center justify-center transition-opacity duration-400 ${viewMode === "globe" && !transitioning ? "opacity-100" : "opacity-0 pointer-events-none"}`}
           style={{ width: dimensions.width, height: dimensions.height }}
         />
+        {viewMode === "globe" && !globeReady && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#060b14]/95">
+            <p className="text-xs uppercase tracking-[0.18em] text-cyan-300">Loading threat globe...</p>
+          </div>
+        )}
 
       {/* Mapbox Flat Map View */}
         <div

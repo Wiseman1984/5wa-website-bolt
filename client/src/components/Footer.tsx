@@ -1,14 +1,14 @@
 export default function Footer() {
   return (
     <footer className="border-t border-cyan-400/15 bg-[var(--bg-surface)]">
-      <div className="container py-12">
+      <div className="container max-w-7xl px-4 py-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
           <div>
             <div className="flex items-center gap-3">
-              <img src="/5wa-coinlogo.png" alt="$5WA Logo" className="h-10 w-10 object-contain" />
+              <img src="/8g6HIRaH.jpg" alt="$5WA Logo" className="h-10 w-10 rounded-full object-cover" />
               <h3 className="text-lg font-bold text-slate-100">$5 Wrench Attack</h3>
             </div>
-            <p className="mt-3 max-w-xs text-sm text-slate-400">
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-400">
               The hardest-working meme in crypto. A $5 wrench beats a $500 hardware wallet — we can't fix that, but we can meme about it. Proof of Build, Proof of Helmet.
             </p>
           </div>

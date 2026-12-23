@@ -38,9 +38,9 @@ export default function Navigation() {
 
   return (
     <nav className="sticky top-0 z-50 border-b border-cyan-400/15 bg-[var(--bg-surface)]/90 backdrop-blur-xl">
-      <div className="container max-w-5xl flex min-h-16 items-center justify-between gap-4">
+      <div className="container max-w-7xl px-4 flex min-h-16 items-center justify-between gap-4">
         <a href="/" onClick={(event) => { event.preventDefault(); navigate("/"); }} className="flex items-center gap-3">
-          <img src="/5wa-coinlogo.png" alt="$5WA Logo" className="h-11 w-11 object-contain" />
+          <img src="/8g6HIRaH.jpg" alt="$5WA Logo" className="h-11 w-11 rounded-full object-cover" />
           <span className="hidden text-sm font-bold tracking-wide text-[var(--text-primary)] sm:inline">$5 Wrench Attack</span>
         </a>
         <div className="hidden items-center gap-7 lg:flex">
