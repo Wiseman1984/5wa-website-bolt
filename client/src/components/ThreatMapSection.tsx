@@ -47,7 +47,7 @@ export default function ThreatMapSection({ incidents, timelineIncidents, filtere
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--brand-cyan)]">Live Threat Intelligence</p>
           <h2 className="mt-2 text-3xl font-black tracking-tight md:text-5xl">The Wrench Attack Map</h2>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-[var(--text-secondary)]">A living archive of physical security incidents targeting crypto holders — kidnappings, robberies, home invasions.</p>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-[var(--text-secondary)]">A living archive of real-world physical security incidents targeting crypto holders — including kidnappings, robberies, assaults, and home invasions.</p>
         </div>
         <div className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
