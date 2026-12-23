@@ -288,8 +288,9 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
     Promise.all([
       import("globe.gl"),
       fetch("/countries-50m.json").then((response) => response.json()),
+      fetch("/admin-1-states-provinces.geojson").then((response) => response.json()),
       import("topojson-client"),
-    ]).then(([GlobeModule, worldData, topojsonClient]) => {
+    ]).then(([GlobeModule, worldData, admin1Data, topojsonClient]) => {
       if (!mounted || !globeContainerRef.current) return;
 
       // Clear previous
@@ -297,6 +298,13 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
 
       const Globe = GlobeModule.default;
       const countries = topojsonClient.feature(worldData, worldData.objects.countries) as any;
+      const regionalFeatures = (admin1Data.features || [])
+        .filter((feature: any) => ["US", "CA", "MX"].includes(feature.properties?.iso_a2))
+        .map((feature: any) => ({
+          ...feature,
+          properties: { ...feature.properties, __admin1: true },
+        }));
+      const polygonFeatures = [...(countries.features || []), ...regionalFeatures];
       const pcbTextureUrl = getCachedPcbTexture(countries);
       const globe = new Globe(globeContainerRef.current)
         .width(dimensionsRef.current.width)
@@ -312,13 +320,14 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .atmosphereAltitude(0.045)
         // Polygon layer for countries
         .polygonCapColor((feature: any) => {
+          if (feature?.properties?.__admin1) return "rgba(51, 111, 132, 0.08)";
           const countryId = Number(feature?.id ?? 0);
           return countryId % 2 === 0 ? "rgba(18, 59, 84, 0.26)" : "rgba(10, 37, 61, 0.18)";
         })
-        .polygonSideColor(() => "rgba(27, 107, 130, 0.06)")
-        .polygonStrokeColor(() => "rgba(103, 232, 249, 0.82)")
-        .polygonAltitude(0.006)
-        .polygonsData(countries.features || [])
+        .polygonSideColor((feature: any) => feature?.properties?.__admin1 ? "rgba(27, 107, 130, 0.035)" : "rgba(27, 107, 130, 0.06)")
+        .polygonStrokeColor((feature: any) => feature?.properties?.__admin1 ? "rgba(103, 207, 222, 0.46)" : "rgba(103, 232, 249, 0.82)")
+        .polygonAltitude((feature: any) => feature?.properties?.__admin1 ? 0.008 : 0.006)
+        .polygonsData(polygonFeatures)
         // Small surface points identify the event centers without text glyphs.
         .pointsData(pointsData)
         .pointLat("lat")
