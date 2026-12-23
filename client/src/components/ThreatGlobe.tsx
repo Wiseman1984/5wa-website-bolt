@@ -335,8 +335,8 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .polygonsData(countries.features || [])
         .pathsData(regionalPaths)
         .pathPoints("points")
-        .pathColor(() => "rgba(103, 207, 222, 0.5)")
-        .pathStroke(0.08)
+        .pathColor(() => "#347f8d")
+        .pathStroke(0.06)
         .pathPointAlt(0.009)
         // Small surface points identify the event centers without text glyphs.
         .pointsData(pointsData)
