@@ -103,7 +103,7 @@ function GlobeAmbientCircuit() {
 }
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
-const GLOBE_TEXTURE_CACHE_KEY = "5wa-pcb-globe-texture-v4";
+const GLOBE_TEXTURE_CACHE_KEY = "5wa-pcb-globe-texture-v5";
 
 function getCachedPcbTexture(countries: any): string {
   try {
@@ -113,7 +113,7 @@ function getCachedPcbTexture(countries: any): string {
     // Storage can be unavailable in privacy-restricted browsers.
   }
 
-  const texture = createPcbGlobeTexture(countries, 2048, 1024);
+  const texture = createPcbGlobeTexture(countries, 4096, 2048);
   try {
     window.sessionStorage.setItem(GLOBE_TEXTURE_CACHE_KEY, texture);
   } catch {
@@ -349,6 +349,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         points: path.points.map((point) => ({ ...point, alt: GLOBE_PCB_TRACE_ALTITUDE })),
       }));
       const globe = new Globe(globeContainerRef.current)
+        .rendererConfig({ antialias: true, alpha: true, powerPreference: "high-performance" })
         .width(dimensionsRef.current.width)
         .height(dimensionsRef.current.height)
         .backgroundColor("rgba(0,0,0,0)")
@@ -363,7 +364,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         // Polygon layer for countries
         .polygonCapColor(() => "rgba(9, 32, 54, 0.18)")
         .polygonSideColor(() => "rgba(14, 165, 233, 0.12)")
-        .polygonStrokeColor(() => "rgba(56, 189, 248, 0.5)")
+        .polygonStrokeColor(() => "rgba(103, 232, 249, 0.9)")
         .polygonAltitude(0.004)
         .polygonsData(countries.features || [])
         // PCB/circuit traces sit just above the continent polygons.
@@ -397,6 +398,9 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .ringAltitude(0.001);
 
       // Auto-rotate
+      const renderer = globe.renderer();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
       const controls = globe.controls();
       controls.autoRotate = true;
       controls.autoRotateSpeed = GLOBE_AUTO_ROTATE_SPEED;

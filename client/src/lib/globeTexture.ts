@@ -53,6 +53,7 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
+  const scale = width / 2048;
 
   const context = canvas.getContext("2d");
   if (!context) return "";
@@ -74,13 +75,13 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   context.beginPath();
   path(geoGraticule10());
   context.strokeStyle = "rgba(14, 165, 233, 0.08)";
-  context.lineWidth = 0.6;
+  context.lineWidth = 0.7 * scale;
   context.stroke();
 
   // Dark PCB substrate for land masses, with a faint coastal glow pass.
   context.save();
   context.shadowColor = "rgba(34, 211, 238, 0.45)";
-  context.shadowBlur = 14;
+  context.shadowBlur = 10 * scale;
   context.beginPath();
   path(countries);
   context.fillStyle = "rgba(9, 32, 54, 0.55)";
@@ -111,9 +112,9 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
     context.moveTo(x, y);
     for (let step = 0; step < 4; step += 1) {
       if ((step % 2 === 0) === horizontal) {
-        x += directionX * (22 + random() * 64);
+        x += directionX * (22 + random() * 64) * scale;
       } else {
-        y += directionY * (10 + random() * 30);
+        y += directionY * (10 + random() * 30) * scale;
       }
       context.lineTo(x, y);
       corners.push([x, y]);
@@ -122,7 +123,7 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
     context.strokeStyle = index % 3 === 0
       ? "rgba(0, 212, 255, 0.38)"
       : "rgba(20, 184, 166, 0.22)";
-    context.lineWidth = index % 4 === 0 ? 1.1 : 0.7;
+    context.lineWidth = (index % 4 === 0 ? 1.1 : 0.7) * scale;
     context.stroke();
 
     context.fillStyle = index % 3 === 0
@@ -130,7 +131,7 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
       : "rgba(20, 184, 166, 0.34)";
     for (const [nodeX, nodeY] of corners) {
       context.beginPath();
-      context.arc(nodeX, nodeY, index % 4 === 0 ? 1.35 : 0.9, 0, Math.PI * 2);
+      context.arc(nodeX, nodeY, (index % 4 === 0 ? 1.35 : 0.9) * scale, 0, Math.PI * 2);
       context.fill();
     }
   }
@@ -139,18 +140,18 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   // Redraw country edges above the circuit texture for geographic clarity.
   context.save();
   context.shadowColor = "rgba(34, 211, 238, 0.72)";
-  context.shadowBlur = 8;
+  context.shadowBlur = 5 * scale;
   context.beginPath();
   path(countries);
   context.strokeStyle = "rgba(56, 189, 248, 0.72)";
-  context.lineWidth = 1.05;
+  context.lineWidth = 2.6 * scale;
   context.stroke();
   context.restore();
 
   context.beginPath();
   path(countries);
   context.strokeStyle = "rgba(125, 239, 255, 0.46)";
-  context.lineWidth = 0.58;
+  context.lineWidth = 1.2 * scale;
   context.stroke();
 
   return canvas.toDataURL("image/png");
