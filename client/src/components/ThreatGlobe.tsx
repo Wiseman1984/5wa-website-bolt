@@ -18,13 +18,11 @@ import {
   GLOBE_MAP_TRANSITION_DISTANCE,
   GLOBE_MAX_CAMERA_DISTANCE,
   GLOBE_MIN_CAMERA_DISTANCE,
-  GLOBE_PCB_TRACE_ALTITUDE,
   GLOBE_VIEWPORT_ASPECT_RATIO,
   GLOBE_VIEWPORT_MAX_HEIGHT,
   GLOBE_VIEWPORT_MIN_HEIGHT,
-  PCB_TRACE_PATHS,
 } from "@shared/globeConfig";
-import { createLandPcbTraces, createPcbGlobeTexture } from "@/lib/globeTexture";
+import { createPcbGlobeTexture } from "@/lib/globeTexture";
 
 // Mapbox GL CSS loaded dynamically when switching to flat map view (external dep)
 
@@ -57,54 +55,8 @@ interface GlobePoint {
   incident: ThreatIncident;
 }
 
-function GlobeAmbientCircuit() {
-  return (
-    <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
-      <svg viewBox="0 0 1600 800" preserveAspectRatio="none" className="h-full w-full opacity-100">
-        <defs>
-          <linearGradient id="globe-ambient-cyan" x1="0" x2="1">
-            <stop offset="0" stopColor="#0ea5e9" stopOpacity="0" />
-            <stop offset="0.42" stopColor="#22d3ee" stopOpacity="0.48" />
-            <stop offset="1" stopColor="#0ea5e9" stopOpacity="0" />
-          </linearGradient>
-          <filter id="globe-ambient-glow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-        </defs>
-
-        <g fill="none" stroke="url(#globe-ambient-cyan)" strokeWidth="1.45" opacity="0.88">
-          <path d="M0 180H154V128H260V220H356" />
-          <path d="M0 290H104V350H215V410H352" />
-          <path d="M0 580H172V520H274V610H365" />
-          <path d="M1240 180H1360V112H1518V70H1600" />
-          <path d="M1248 324H1392V390H1516V442H1600" />
-          <path d="M1235 588H1358V650H1478V710H1600" />
-        </g>
-
-        <g fill="none" stroke="#0ea5e9" strokeDasharray="5 12" strokeWidth="1.15" opacity="0.5">
-          <ellipse cx="800" cy="400" rx="430" ry="320" />
-          <ellipse cx="800" cy="400" rx="500" ry="365" />
-        </g>
-
-        <g fill="#22d3ee" filter="url(#globe-ambient-glow)">
-          <circle cx="154" cy="180" r="3" /><circle cx="260" cy="128" r="2.5" /><circle cx="215" cy="410" r="3" />
-          <circle cx="172" cy="580" r="2.5" /><circle cx="1360" cy="180" r="3" /><circle cx="1518" cy="70" r="2.5" />
-          <circle cx="1392" cy="324" r="3" /><circle cx="1478" cy="710" r="2.5" />
-        </g>
-
-        <g fill="none" stroke="#38bdf8" strokeDasharray="10 30" strokeWidth="1.7" opacity="0.56">
-          <path d="M300 270C420 220 470 250 560 315"><animate attributeName="stroke-dashoffset" from="0" to="-160" dur="5s" repeatCount="indefinite" /></path>
-          <path d="M1040 505C1140 560 1200 545 1310 485"><animate attributeName="stroke-dashoffset" from="0" to="-160" dur="6.5s" repeatCount="indefinite" /></path>
-          <path d="M360 530C450 610 505 625 580 642"><animate attributeName="stroke-dashoffset" from="0" to="-160" dur="7s" repeatCount="indefinite" /></path>
-        </g>
-      </svg>
-    </div>
-  );
-}
-
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
-const GLOBE_TEXTURE_CACHE_KEY = "5wa-tactical-globe-texture-v6";
+const GLOBE_TEXTURE_CACHE_KEY = "5wa-tactical-globe-texture-v7";
 
 function getCachedPcbTexture(countries: any): string {
   try {
@@ -346,11 +298,6 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
       const Globe = GlobeModule.default;
       const countries = topojsonClient.feature(worldData, worldData.objects.countries) as any;
       const pcbTextureUrl = getCachedPcbTexture(countries);
-      const pcbPaths = [...PCB_TRACE_PATHS, ...createLandPcbTraces(countries.features || [])];
-      const elevatedPcbPaths = pcbPaths.map((path) => ({
-        ...path,
-        points: path.points.map((point) => ({ ...point, alt: GLOBE_PCB_TRACE_ALTITUDE })),
-      }));
       const globe = new Globe(globeContainerRef.current)
         .width(dimensionsRef.current.width)
         .height(dimensionsRef.current.height)
@@ -364,23 +311,11 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .atmosphereColor("#38bdf8")
         .atmosphereAltitude(0.12)
         // Polygon layer for countries
-        .polygonCapColor(() => "rgba(9, 32, 54, 0.1)")
-        .polygonSideColor(() => "rgba(14, 165, 233, 0.08)")
-        .polygonStrokeColor(() => "rgba(103, 232, 249, 0.62)")
-        .polygonAltitude(0.006)
+        .polygonCapColor(() => "rgba(9, 32, 54, 0.16)")
+        .polygonSideColor(() => "rgba(14, 165, 233, 0.1)")
+        .polygonStrokeColor(() => "rgba(103, 232, 249, 0.82)")
+        .polygonAltitude(0.008)
         .polygonsData(countries.features || [])
-        // PCB/circuit traces sit just above the continent polygons.
-        .pathsData(elevatedPcbPaths)
-        .pathPoints("points")
-        .pathPointLat("lat")
-        .pathPointLng("lng")
-        .pathPointAlt("alt")
-        .pathColor("color")
-        .pathStroke((path: any) => path.stroke * 1.35)
-        .pathDashLength(1)
-        .pathDashGap(0)
-        .pathDashAnimateTime(0)
-        .pathTransitionDuration(0)
         // Small surface points identify the event centers without text glyphs.
         .pointsData(pointsData)
         .pointLat("lat")
@@ -887,7 +822,6 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
       className="relative bg-[#060b14] border border-cyan-500/20 rounded-xl overflow-hidden"
       style={{ height: dimensions.height }}
     >
-      <GlobeAmbientCircuit />
       <div ref={viewportRef} className="absolute inset-0 z-10 overflow-hidden touch-none">
       {/* View mode toggle buttons */}
       <div className="absolute top-3 right-3 z-30 flex gap-2">
