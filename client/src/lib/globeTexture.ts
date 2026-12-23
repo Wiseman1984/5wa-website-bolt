@@ -32,7 +32,7 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   // Keep land dark so the vector country layer remains the only sharp boundary treatment.
   context.beginPath();
   path(countries);
-  context.fillStyle = "#081a2c";
+  context.fillStyle = "#0b2238";
   context.fill();
 
   return canvas.toDataURL("image/png");
