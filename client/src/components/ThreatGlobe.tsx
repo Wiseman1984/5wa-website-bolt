@@ -53,6 +53,7 @@ interface GlobePoint {
   size: number;
   pulsePeriod: number;
   pulseSpeed: number;
+  pulseRadius: number;
   incident: ThreatIncident;
 }
 
@@ -140,16 +141,17 @@ function wrenchMarkerSvg(color: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
 }
 
-function getPulseTiming(id: string): { period: number; speed: number; offset: number } {
+function getPulseTiming(id: string): { period: number; speed: number; offset: number; radius: number } {
   let hash = 0;
   for (let index = 0; index < id.length; index += 1) {
     hash = (hash * 31 + id.charCodeAt(index)) | 0;
   }
   const normalized = Math.abs(hash);
   return {
-    period: 2800 + (normalized % 4200),
-    speed: 0.35 + (normalized % 45) / 100,
+    period: 2400 + (normalized % 5200),
+    speed: 0.25 + (normalized % 55) / 100,
     offset: (normalized % 1000) / 1000,
+    radius: 0.9 + (normalized % 75) / 100,
   };
 }
 
@@ -307,9 +309,10 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
           lat: i.latitude!,
           lng: i.longitude!,
           color: getSeverityColor(i.severity),
-          size: 0.24,
+          size: 0.28,
           pulsePeriod: pulse.period,
           pulseSpeed: pulse.speed,
+          pulseRadius: pulse.radius,
           incident: i,
         };
       });
@@ -391,7 +394,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .ringLat("lat")
         .ringLng("lng")
         .ringColor("color")
-        .ringMaxRadius(0.65)
+        .ringMaxRadius((point: GlobePoint) => point.pulseRadius)
         .ringPropagationSpeed((point: any) => point.pulseSpeed)
         .ringRepeatPeriod((point: any) => point.pulsePeriod)
         .ringAltitude(0.001);
@@ -454,7 +457,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         );
         markerScale = 0.4 + zoomProgress * 0.6;
         globe.pointRadius((point: GlobePoint) => point.size * markerScale);
-        globe.ringMaxRadius(() => 0.65 * markerScale);
+        globe.ringMaxRadius((point: GlobePoint) => point.pulseRadius * markerScale);
       };
 
       // Zoom detection for transition: use distance to the active controls target rather than
