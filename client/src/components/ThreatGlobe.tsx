@@ -230,6 +230,16 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
       setInternalViewMode("globe");
       setTransitioning(false);
       setTooltip(null);
+      // The camera is still at the close distance that triggered the flat map; pull it back
+      // out first or the next controls change instantly flips the view back to the map.
+      const globe = globeRef.current;
+      if (globe) {
+        const current = globe.pointOfView();
+        globe.pointOfView(
+          { lat: current.lat, lng: current.lng, altitude: GLOBE_INITIAL_VIEW.altitude },
+          0,
+        );
+      }
       restoreScrollPosition();
     }, 400);
   }, [restoreScrollPosition, transitioning, viewMode]);
