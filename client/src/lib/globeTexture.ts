@@ -22,27 +22,18 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   context.fillStyle = oceanGradient;
   context.fillRect(0, 0, width, height);
 
-  // Fine latitude/longitude grid across the full globe.
+  // Keep the texture deliberately quiet. Country borders are rendered once by
+  // the vector layer below, avoiding the soft double-edge caused by raster lines.
   context.beginPath();
   path(geoGraticule10());
-  context.strokeStyle = "rgba(14, 165, 233, 0.06)";
-  context.lineWidth = 0.6 * scale;
+  context.strokeStyle = "rgba(14, 165, 233, 0.025)";
+  context.lineWidth = 0.45 * scale;
   context.stroke();
 
-  // Keep land dark so incident points and borders stay the brightest elements.
   context.beginPath();
   path(countries);
-  context.fillStyle = "#081a2c";
+  context.fillStyle = "#0a2134";
   context.fill();
-
-  // Draw every country border into the texture itself: WebGL line segments are
-  // capped at ~1px, so borders painted here stay visible at any zoom level.
-  context.beginPath();
-  path(countries);
-  context.strokeStyle = "rgba(103, 232, 249, 0.55)";
-  context.lineWidth = 1.2 * scale;
-  context.lineJoin = "round";
-  context.stroke();
 
   return canvas.toDataURL("image/png");
 }
