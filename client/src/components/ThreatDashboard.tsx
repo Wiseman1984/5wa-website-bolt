@@ -3,7 +3,6 @@ import {
   Filter,
   X,
   ExternalLink,
-  TrendingUp,
   AlertTriangle,
   Globe,
   Calendar,
@@ -99,46 +98,6 @@ export default function ThreatDashboard({
     setDateRange("all");
     onFilterChange(incidents);
   }, [incidents, onFilterChange]);
-
-  // Trend statistics
-  const trendStats = useMemo(() => {
-    const monthlyCounts: Record<string, number> = {};
-    const attackTypeCounts: Record<string, number> = {};
-    const countryCounts: Record<string, number> = {};
-
-    for (const incident of filteredIncidents) {
-      const date = new Date(incident.published_at);
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      monthlyCounts[monthKey] = (monthlyCounts[monthKey] || 0) + 1;
-
-      if (incident.attack_type) {
-        attackTypeCounts[incident.attack_type] = (attackTypeCounts[incident.attack_type] || 0) + 1;
-      }
-      if (incident.country) {
-        countryCounts[incident.country] = (countryCounts[incident.country] || 0) + 1;
-      }
-    }
-
-    const monthlyData = Object.entries(monthlyCounts)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-12);
-
-    const maxMonthly = Math.max(...monthlyData.map(([, c]) => c), 1);
-
-    const attackTypeData = Object.entries(attackTypeCounts)
-      .sort(([, a], [, b]) => b - a)
-      .slice(0, 6);
-
-    const maxAttackType = Math.max(...attackTypeData.map(([, c]) => c), 1);
-
-    const countryData = Object.entries(countryCounts)
-      .sort(([, a], [, b]) => b - a)
-      .slice(0, 8);
-
-    const maxCountry = Math.max(...countryData.map(([, c]) => c), 1);
-
-    return { monthlyData, maxMonthly, attackTypeData, maxAttackType, countryData, maxCountry };
-  }, [filteredIncidents]);
 
   const activeFilterCount =
     (attackTypeFilter !== "all" ? 1 : 0) +
@@ -275,99 +234,6 @@ export default function ThreatDashboard({
           </div>
         </div>
       )}
-
-      {/* Trend Statistics Dashboard */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
-        {/* Monthly Trend Chart */}
-        <div className="bg-[#0c1220]/80 border border-cyan-500/25 rounded-lg p-4 backdrop-blur-sm">
-          <div className="flex items-center gap-2 mb-3">
-            <TrendingUp className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-semibold text-cyan-300">Monthly Incidents</h3>
-          </div>
-          <div className="space-y-1.5">
-            {trendStats.monthlyData.length === 0 ? (
-              <div className="text-xs text-gray-500 py-4 text-center">No data</div>
-            ) : (
-              trendStats.monthlyData.map(([month, count]) => {
-                const [year, mon] = month.split("-");
-                const dateLabel = new Date(parseInt(year), parseInt(mon) - 1).toLocaleDateString("en-US", {
-                  month: "short",
-                  year: "2-digit",
-                });
-                return (
-                  <div key={month} className="flex items-center gap-2">
-                    <span className="text-[10px] text-gray-500 w-12 text-right shrink-0">{dateLabel}</span>
-                    <div className="flex-1 bg-[#060b14] rounded h-4 overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-cyan-500/60 to-cyan-400/80 rounded transition-all"
-                        style={{ width: `${(count / trendStats.maxMonthly) * 100}%` }}
-                      />
-                    </div>
-                    <span className="text-[10px] text-cyan-300 font-medium w-6 text-right">{count}</span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Attack Type Distribution */}
-        <div className="bg-[#0c1220]/80 border border-cyan-500/25 rounded-lg p-4 backdrop-blur-sm">
-          <div className="flex items-center gap-2 mb-3">
-            <AlertTriangle className="w-4 h-4 text-orange-400" />
-            <h3 className="text-sm font-semibold text-cyan-300">Attack Types</h3>
-          </div>
-          <div className="space-y-1.5">
-            {trendStats.attackTypeData.length === 0 ? (
-              <div className="text-xs text-gray-500 py-4 text-center">No data</div>
-            ) : (
-              trendStats.attackTypeData.map(([type, count]) => (
-                <div key={type} className="flex items-center gap-2">
-                  <span className="text-[10px] text-gray-400 w-24 truncate shrink-0" title={type}>
-                    {type}
-                  </span>
-                  <div className="flex-1 bg-[#060b14] rounded h-4 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-orange-500/60 to-amber-400/80 rounded transition-all"
-                      style={{ width: `${(count / trendStats.maxAttackType) * 100}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] text-orange-300 font-medium w-6 text-right">{count}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Regional Hotspots */}
-        <div className="bg-[#0c1220]/80 border border-cyan-500/25 rounded-lg p-4 backdrop-blur-sm">
-          <div className="flex items-center gap-2 mb-3">
-            <Globe className="w-4 h-4 text-red-400" />
-            <h3 className="text-sm font-semibold text-cyan-300">Regional Hotspots</h3>
-          </div>
-          <div className="space-y-1.5">
-            {trendStats.countryData.length === 0 ? (
-              <div className="text-xs text-gray-500 py-4 text-center">No data</div>
-            ) : (
-              trendStats.countryData.map(([country, count], idx) => (
-                <div key={country} className="flex items-center gap-2">
-                  <span className="text-[10px] text-gray-500 w-4 text-right shrink-0">{idx + 1}</span>
-                  <span className="text-[10px] text-gray-300 w-20 truncate shrink-0" title={country}>
-                    {country}
-                  </span>
-                  <div className="flex-1 bg-[#060b14] rounded h-4 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-red-500/60 to-rose-400/80 rounded transition-all"
-                      style={{ width: `${(count / trendStats.maxCountry) * 100}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] text-red-300 font-medium w-6 text-right">{count}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
 
       {/* Incident List with click-to-detail */}
       <div className="bg-[#0c1220]/80 border border-cyan-500/25 rounded-lg p-4 backdrop-blur-sm">

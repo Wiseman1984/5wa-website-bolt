@@ -281,7 +281,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
     let cleanupGlobeInteractions: (() => void) | undefined;
     Promise.all([
       import("globe.gl"),
-      fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then((response) => response.json()),
+      fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json").then((response) => response.json()),
       import("topojson-client"),
     ]).then(([GlobeModule, worldData, topojsonClient]) => {
       if (!mounted || !globeContainerRef.current) return;
@@ -304,13 +304,13 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .globeImageUrl(pcbTextureUrl)
         .showGlobe(true)
         .showAtmosphere(true)
-        .atmosphereColor("#0ea5e9")
-        .atmosphereAltitude(0.15)
+        .atmosphereColor("#38bdf8")
+        .atmosphereAltitude(0.22)
         // Polygon layer for countries
-        .polygonCapColor(() => "rgba(7, 21, 36, 0.025)")
-        .polygonSideColor(() => "rgba(14, 165, 233, 0.08)")
-        .polygonStrokeColor(() => "rgba(12, 122, 138, 0.62)")
-        .polygonAltitude(0.005)
+        .polygonCapColor(() => "rgba(9, 32, 54, 0.18)")
+        .polygonSideColor(() => "rgba(14, 165, 233, 0.12)")
+        .polygonStrokeColor(() => "rgba(56, 189, 248, 0.5)")
+        .polygonAltitude(0.004)
         .polygonsData(countries.features || [])
         // PCB/circuit traces sit just above the continent polygons.
         .pathsData(elevatedPcbPaths)
@@ -319,7 +319,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .pathPointLng("lng")
         .pathPointAlt("alt")
         .pathColor("color")
-        .pathStroke((path: any) => path.stroke * 1.55)
+        .pathStroke((path: any) => path.stroke * 1.1)
         .pathDashLength(1)
         .pathDashGap(0)
         .pathDashAnimateTime(0)

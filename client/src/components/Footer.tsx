@@ -1,5 +1,3 @@
-import logoSrc from "@/coinlogo.png";
-
 export default function Footer() {
   return (
     <footer className="border-t border-cyan-400/15 bg-[var(--bg-surface)]">
@@ -7,7 +5,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
           <div>
             <div className="flex items-center gap-3">
-              <img src={logoSrc} alt="$5WA Logo" className="h-10 w-10 object-contain" />
+              <img src="/5wa-coinlogo.png" alt="$5WA Logo" className="h-10 w-10 object-contain" />
               <h3 className="text-lg font-bold text-slate-100">$5 Wrench Attack</h3>
             </div>
             <p className="mt-3 max-w-xs text-sm text-slate-400">
