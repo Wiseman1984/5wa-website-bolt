@@ -349,7 +349,6 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         points: path.points.map((point) => ({ ...point, alt: GLOBE_PCB_TRACE_ALTITUDE })),
       }));
       const globe = new Globe(globeContainerRef.current)
-        .rendererConfig({ antialias: true, alpha: true, powerPreference: "high-performance" })
         .width(dimensionsRef.current.width)
         .height(dimensionsRef.current.height)
         .backgroundColor("rgba(0,0,0,0)")
