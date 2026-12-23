@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
+import dotenv from "dotenv";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 
@@ -10,6 +11,33 @@ const sourceRoot = path.join(clientRoot, "src");
 const publicRoot = path.join(clientRoot, "public");
 const outputRoot = path.join(projectRoot, "dist", "public");
 const assetsRoot = path.join(outputRoot, "assets");
+
+dotenv.config({ path: path.join(projectRoot, ".env") });
+
+const clientEnvKeys = [
+  "VITE_SUPABASE_URL",
+  "VITE_SUPABASE_ANON_KEY",
+  "VITE_GUARDIAN_URL",
+  "VITE_GUARDIAN_ANON_KEY",
+  "VITE_FRONTEND_FORGE_API_KEY",
+  "VITE_FRONTEND_FORGE_API_URL",
+  "VITE_MAPBOX_TOKEN",
+  "VITE_SOLANA_RPC",
+  "VITE_FIVE_WA_MINT",
+  "VITE_OAUTH_PORTAL_URL",
+  "VITE_APP_ID",
+];
+
+const clientEnv = Object.fromEntries(
+  clientEnvKeys.map((key) => [`import.meta.env.${key}`, JSON.stringify(process.env[key] ?? "")]),
+);
+
+Object.assign(clientEnv, {
+  "import.meta.env.MODE": JSON.stringify(process.env.NODE_ENV === "production" ? "production" : "development"),
+  "import.meta.env.PROD": JSON.stringify(process.env.NODE_ENV === "production"),
+  "import.meta.env.DEV": JSON.stringify(process.env.NODE_ENV !== "production"),
+  "import.meta.env.SSR": "false",
+});
 
 fs.rmSync(outputRoot, { recursive: true, force: true });
 fs.mkdirSync(assetsRoot, { recursive: true });
@@ -37,6 +65,7 @@ await build({
   outdir: assetsRoot,
   bundle: true,
   splitting: true,
+  entryNames: "main-[hash]",
   format: "esm",
   platform: "browser",
   target: "es2020",
@@ -54,12 +83,20 @@ await build({
     "@shared": path.join(projectRoot, "shared"),
     "lucide-react": path.join(sourceRoot, "lib", "lucide.ts"),
   },
+  define: clientEnv,
   external: ["mapbox-gl", "globe.gl", "react-globe.gl"],
   logLevel: "info",
 });
 
+const mainAsset = fs.readdirSync(assetsRoot).find((fileName) => /^main-[A-Z0-9]+\.js$/.test(fileName));
+if (!mainAsset) {
+  throw new Error("Client entry asset was not generated");
+}
+const buildVersion = mainAsset.slice("main-".length, -".js".length);
+fs.writeFileSync(path.join(assetsRoot, "main.js"), `import "./${mainAsset}";\n`, "utf8");
+
 const htmlPath = path.join(clientRoot, "index.html");
 const html = fs.readFileSync(htmlPath, "utf8")
-  .replace('src="/src/main.tsx"', 'src="/assets/main.js"')
-  .replace("</head>", '  <link rel="stylesheet" href="/assets/index.css" />\n  </head>');
+  .replace('src="/src/main.tsx"', `src="/assets/${mainAsset}"`)
+  .replace("</head>", `  <link rel="stylesheet" href="/assets/index.css?v=${buildVersion}" />\n  </head>`);
 fs.writeFileSync(path.join(outputRoot, "index.html"), html, "utf8");
