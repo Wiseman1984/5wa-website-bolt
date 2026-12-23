@@ -1,8 +1,8 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { lazy, Suspense, useEffect } from "react";
-import { Route, Switch } from "wouter";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { LanguageProvider } from "./contexts/LanguageContext";
@@ -20,16 +20,33 @@ function MuseumRedirect() {
 }
 
 function Router() {
+  const [location] = useLocation();
+  const [homeVisited, setHomeVisited] = useState(location === "/");
+  const isHome = location === "/";
+
+  useEffect(() => {
+    if (isHome) setHomeVisited(true);
+  }, [isHome]);
+
   return (
     <Suspense fallback={null}>
-      <Switch>
-        <Route path="/" component={Home} />
-        <Route path="/museum" component={MuseumRedirect} />
-        <Route path="/defense-hub" component={DefenseHub} />
-        <Route path="/roadmap" component={Roadmap} />
-        <Route path="/404" component={NotFound} />
-        <Route component={NotFound} />
-      </Switch>
+      {homeVisited && (
+        <div
+          className={isHome ? "block" : "pointer-events-none invisible absolute left-0 top-0 z-0 h-0 w-full overflow-hidden"}
+          aria-hidden={!isHome}
+        >
+          <Home />
+        </div>
+      )}
+      {!isHome && (
+        <Switch>
+          <Route path="/museum" component={MuseumRedirect} />
+          <Route path="/defense-hub" component={DefenseHub} />
+          <Route path="/roadmap" component={Roadmap} />
+          <Route path="/404" component={NotFound} />
+          <Route component={NotFound} />
+        </Switch>
+      )}
     </Suspense>
   );
 }

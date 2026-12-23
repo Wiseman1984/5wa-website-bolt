@@ -103,7 +103,7 @@ function GlobeAmbientCircuit() {
 }
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
-const GLOBE_TEXTURE_CACHE_KEY = "5wa-pcb-globe-texture-v2";
+const GLOBE_TEXTURE_CACHE_KEY = "5wa-pcb-globe-texture-v3";
 
 function getCachedPcbTexture(countries: any): string {
   try {
@@ -113,7 +113,7 @@ function getCachedPcbTexture(countries: any): string {
     // Storage can be unavailable in privacy-restricted browsers.
   }
 
-  const texture = createPcbGlobeTexture(countries, 1024, 512);
+  const texture = createPcbGlobeTexture(countries, 2048, 1024);
   try {
     window.sessionStorage.setItem(GLOBE_TEXTURE_CACHE_KEY, texture);
   } catch {
