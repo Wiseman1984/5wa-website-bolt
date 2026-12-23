@@ -103,6 +103,24 @@ function GlobeAmbientCircuit() {
 }
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
+const GLOBE_TEXTURE_CACHE_KEY = "5wa-pcb-globe-texture-v2";
+
+function getCachedPcbTexture(countries: any): string {
+  try {
+    const cachedTexture = window.sessionStorage.getItem(GLOBE_TEXTURE_CACHE_KEY);
+    if (cachedTexture) return cachedTexture;
+  } catch {
+    // Storage can be unavailable in privacy-restricted browsers.
+  }
+
+  const texture = createPcbGlobeTexture(countries, 1024, 512);
+  try {
+    window.sessionStorage.setItem(GLOBE_TEXTURE_CACHE_KEY, texture);
+  } catch {
+    // The globe remains usable when the browser cannot cache the texture.
+  }
+  return texture;
+}
 
 function getSeverityColor(severity: number | null | undefined): string {
   if (severity == null) return "#ef4444";
@@ -309,7 +327,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
 
       const Globe = GlobeModule.default;
       const countries = topojsonClient.feature(worldData, worldData.objects.countries) as any;
-      const pcbTextureUrl = createPcbGlobeTexture(countries);
+      const pcbTextureUrl = getCachedPcbTexture(countries);
       const pcbPaths = [...PCB_TRACE_PATHS, ...createLandPcbTraces(countries.features || [])];
       const elevatedPcbPaths = pcbPaths.map((path) => ({
         ...path,
