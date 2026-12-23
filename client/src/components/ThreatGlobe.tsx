@@ -103,7 +103,7 @@ function GlobeAmbientCircuit() {
 }
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
-const GLOBE_TEXTURE_CACHE_KEY = "5wa-pcb-globe-texture-v5";
+const GLOBE_TEXTURE_CACHE_KEY = "5wa-tactical-globe-texture-v6";
 
 function getCachedPcbTexture(countries: any): string {
   try {
@@ -113,7 +113,7 @@ function getCachedPcbTexture(countries: any): string {
     // Storage can be unavailable in privacy-restricted browsers.
   }
 
-  const texture = createPcbGlobeTexture(countries, 4096, 2048);
+  const texture = createPcbGlobeTexture(countries, 2048, 1024);
   try {
     window.sessionStorage.setItem(GLOBE_TEXTURE_CACHE_KEY, texture);
   } catch {
@@ -307,7 +307,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
           lat: i.latitude!,
           lng: i.longitude!,
           color: getSeverityColor(i.severity),
-          size: 0.52,
+          size: 0.24,
           pulsePeriod: pulse.period,
           pulseSpeed: pulse.speed,
           incident: i,
@@ -359,12 +359,12 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .showGlobe(true)
         .showAtmosphere(true)
         .atmosphereColor("#38bdf8")
-        .atmosphereAltitude(0.22)
+        .atmosphereAltitude(0.12)
         // Polygon layer for countries
-        .polygonCapColor(() => "rgba(9, 32, 54, 0.18)")
-        .polygonSideColor(() => "rgba(14, 165, 233, 0.12)")
-        .polygonStrokeColor(() => "rgba(103, 232, 249, 0.9)")
-        .polygonAltitude(0.004)
+        .polygonCapColor(() => "rgba(9, 32, 54, 0.1)")
+        .polygonSideColor(() => "rgba(14, 165, 233, 0.08)")
+        .polygonStrokeColor(() => "rgba(103, 232, 249, 0.62)")
+        .polygonAltitude(0.006)
         .polygonsData(countries.features || [])
         // PCB/circuit traces sit just above the continent polygons.
         .pathsData(elevatedPcbPaths)
@@ -391,7 +391,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .ringLat("lat")
         .ringLng("lng")
         .ringColor("color")
-        .ringMaxRadius(1.2)
+        .ringMaxRadius(0.65)
         .ringPropagationSpeed((point: any) => point.pulseSpeed)
         .ringRepeatPeriod((point: any) => point.pulsePeriod)
         .ringAltitude(0.001);
@@ -454,7 +454,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         );
         markerScale = 0.4 + zoomProgress * 0.6;
         globe.pointRadius((point: GlobePoint) => point.size * markerScale);
-        globe.ringMaxRadius(() => 1.2 * markerScale);
+        globe.ringMaxRadius(() => 0.65 * markerScale);
       };
 
       // Zoom detection for transition: use distance to the active controls target rather than

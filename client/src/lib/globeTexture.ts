@@ -78,16 +78,7 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   context.lineWidth = 0.7 * scale;
   context.stroke();
 
-  // Dark PCB substrate for land masses, with a faint coastal glow pass.
-  context.save();
-  context.shadowColor = "rgba(34, 211, 238, 0.45)";
-  context.shadowBlur = 10 * scale;
-  context.beginPath();
-  path(countries);
-  context.fillStyle = "rgba(9, 32, 54, 0.55)";
-  context.fill();
-  context.restore();
-
+  // Keep land dark so the vector country layer remains the only sharp boundary treatment.
   context.beginPath();
   path(countries);
   context.fillStyle = "#081a2c";
@@ -100,7 +91,7 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   context.clip();
 
   const random = seededRandom();
-  for (let index = 0; index < 980; index += 1) {
+  for (let index = 0; index < 620; index += 1) {
     let x = random() * width;
     let y = random() * height;
     const horizontal = random() > 0.42;
@@ -121,38 +112,21 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
     }
 
     context.strokeStyle = index % 3 === 0
-      ? "rgba(0, 212, 255, 0.38)"
-      : "rgba(20, 184, 166, 0.22)";
-    context.lineWidth = (index % 4 === 0 ? 1.1 : 0.7) * scale;
+      ? "rgba(0, 212, 255, 0.2)"
+      : "rgba(20, 184, 166, 0.12)";
+    context.lineWidth = (index % 4 === 0 ? 0.8 : 0.45) * scale;
     context.stroke();
 
     context.fillStyle = index % 3 === 0
-      ? "rgba(0, 212, 255, 0.55)"
-      : "rgba(20, 184, 166, 0.34)";
+      ? "rgba(0, 212, 255, 0.3)"
+      : "rgba(20, 184, 166, 0.18)";
     for (const [nodeX, nodeY] of corners) {
       context.beginPath();
-      context.arc(nodeX, nodeY, (index % 4 === 0 ? 1.35 : 0.9) * scale, 0, Math.PI * 2);
+      context.arc(nodeX, nodeY, (index % 4 === 0 ? 1.05 : 0.7) * scale, 0, Math.PI * 2);
       context.fill();
     }
   }
   context.restore();
-
-  // Redraw country edges above the circuit texture for geographic clarity.
-  context.save();
-  context.shadowColor = "rgba(34, 211, 238, 0.72)";
-  context.shadowBlur = 5 * scale;
-  context.beginPath();
-  path(countries);
-  context.strokeStyle = "rgba(56, 189, 248, 0.72)";
-  context.lineWidth = 2.6 * scale;
-  context.stroke();
-  context.restore();
-
-  context.beginPath();
-  path(countries);
-  context.strokeStyle = "rgba(125, 239, 255, 0.46)";
-  context.lineWidth = 1.2 * scale;
-  context.stroke();
 
   return canvas.toDataURL("image/png");
 }
