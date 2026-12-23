@@ -66,33 +66,35 @@ function ThreatMapPreview({ incidents, loading, error, latestIncidentDate, topCo
   }, [loading, error, total]);
 
   return (
-    <a href="#threat-map" className="group relative block overflow-hidden rounded-2xl border border-[var(--brand-cyan)]/25 bg-[var(--bg-surface)] p-6 transition hover:border-[var(--brand-cyan)]/50 hover:shadow-[0_0_32px_rgba(6,182,212,0.15)]">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--brand-cyan)]">Live Threat Intelligence</p>
-        <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-          <span className={`h-2 w-2 rounded-full ${pulseOn ? "animate-pulse bg-emerald-400" : "bg-[var(--text-muted)]"}`} />
-          {loading ? "Syncing" : error ? "Offline" : "Live"}
-        </span>
-      </div>
-      <p className="mt-4 text-5xl font-black leading-none text-[var(--brand-cyan)]">{loading ? "—" : total}</p>
-      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">Incidents tracked · {last30d} in last 30 days</p>
-      <dl className="mt-5 space-y-2">
-        {topCountries.map(([country, count]) => (
-          <div key={country} className="flex items-center justify-between gap-3 border-b border-white/5 pb-2">
-            <dt className="text-sm font-semibold text-[var(--text-primary)]">{country}</dt>
-            <dd className="text-sm font-black text-[var(--brand-cyan)]">{count}</dd>
+    <a href="#threat-map" className="group relative block overflow-hidden rounded-2xl border border-[var(--brand-cyan)]/25 bg-[var(--bg-surface)] p-3 transition hover:border-[var(--brand-cyan)]/50 hover:shadow-[0_0_32px_rgba(6,182,212,0.15)] sm:p-4">
+      <div className="relative aspect-[1.15/1] overflow-hidden rounded-xl border border-cyan-300/15 bg-[#020916]">
+        <img src="/threat-map-preview.webp" alt="Futuristic globe showing global physical security threat locations" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]" loading="eager" decoding="async" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#020916]/90 via-transparent to-[#020916]/15" />
+        <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full border border-cyan-300/25 bg-[#02101dcc] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-200 backdrop-blur-sm">
+          <span className={`h-1.5 w-1.5 rounded-full ${pulseOn ? "animate-pulse bg-emerald-400" : "bg-slate-500"}`} />
+          {loading ? "Syncing" : error ? "Offline" : "Live threat map"}
+        </div>
+        <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-2xl font-black leading-none text-white">{loading ? "—" : total}</p>
+            <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-100/75">Incidents tracked</p>
           </div>
-        ))}
-        {!loading && !error && topCountries.length === 0 && (
-          <div className="border-b border-white/5 pb-2 text-sm text-[var(--text-muted)]">No incidents match the current filters.</div>
-        )}
-      </dl>
-      <p className="mt-4 text-[11px] leading-relaxed text-[var(--text-muted)]">
-        {latestIncidentDate ? `Latest incident: ${new Date(latestIncidentDate).toLocaleDateString()}` : "Monitoring global sources continuously."}
-      </p>
-      <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[var(--brand-cyan)] transition group-hover:translate-x-0.5">
-        Explore the map <ArrowDownRight className="h-4 w-4" />
-      </span>
+          <span className="rounded-full border border-red-300/30 bg-red-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-red-100">Physical threats</span>
+        </div>
+      </div>
+      <div className="px-1 pt-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-bold text-[var(--text-primary)]">Live Threat Map Preview</p>
+          <ArrowDownRight className="h-4 w-4 text-[var(--brand-cyan)] transition group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+          <span>{last30d} in last 30 days</span>
+          {topCountries.slice(0, 2).map(([country, count]) => <span key={country} className="rounded-full border border-white/10 px-2 py-1">{country} · {count}</span>)}
+        </div>
+        <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+          {latestIncidentDate ? `Latest incident: ${new Date(latestIncidentDate).toLocaleDateString()}` : "Monitoring global sources continuously."}
+        </p>
+      </div>
     </a>
   );
 }
