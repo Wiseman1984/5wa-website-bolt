@@ -176,6 +176,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
   const viewportRef = useRef<HTMLDivElement>(null);
   const scrollPositionRef = useRef(0);
   const [dimensions, setDimensions] = useState({ width: 800, height: 500 });
+  const dimensionsRef = useRef(dimensions);
 
   const restoreScrollPosition = useCallback(() => {
     const top = scrollPositionRef.current;
@@ -215,6 +216,16 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
     }, 400);
   }, [restoreScrollPosition, transitioning, viewMode]);
 
+  const transitionToMapRef = useRef(handleTransitionToMap);
+
+  useEffect(() => {
+    dimensionsRef.current = dimensions;
+  }, [dimensions]);
+
+  useEffect(() => {
+    transitionToMapRef.current = handleTransitionToMap;
+  }, [handleTransitionToMap]);
+
   // Responsive dimensions
   useEffect(() => {
     const container = containerRef.current;
@@ -245,7 +256,12 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
   }, []);
 
   useEffect(() => {
-    requestAnimationFrame(() => mapRef.current?.resize?.());
+    requestAnimationFrame(() => {
+      mapRef.current?.resize?.();
+      if (globeRef.current) {
+        globeRef.current.width(dimensions.width).height(dimensions.height);
+      }
+    });
   }, [dimensions.height, dimensions.width]);
 
   // Points data for the globe
@@ -283,7 +299,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
     let cleanupGlobeInteractions: (() => void) | undefined;
     Promise.all([
       import("globe.gl"),
-      fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json").then((response) => response.json()),
+      fetch("/countries-50m.json").then((response) => response.json()),
       import("topojson-client"),
     ]).then(([GlobeModule, worldData, topojsonClient]) => {
       if (!mounted || !globeContainerRef.current) return;
@@ -300,10 +316,13 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         points: path.points.map((point) => ({ ...point, alt: GLOBE_PCB_TRACE_ALTITUDE })),
       }));
       const globe = new Globe(globeContainerRef.current)
-        .width(dimensions.width)
-        .height(dimensions.height)
+        .width(dimensionsRef.current.width)
+        .height(dimensionsRef.current.height)
         .backgroundColor("rgba(0,0,0,0)")
         .globeImageUrl(pcbTextureUrl)
+        .onGlobeReady(() => {
+          if (mounted) setGlobeReady(true);
+        })
         .showGlobe(true)
         .showAtmosphere(true)
         .atmosphereColor("#38bdf8")
@@ -408,7 +427,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         updateMarkerScale();
         const distance = globe.camera().position.distanceTo(controls.target);
         if (distance <= GLOBE_MAP_TRANSITION_DISTANCE) {
-          handleTransitionToMap();
+          transitionToMapRef.current();
         }
       };
       updateMarkerScale();
@@ -445,7 +464,6 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
 
       globeRef.current = globe;
       globe.pointsData(pointsDataRef.current).ringsData(pointsDataRef.current);
-      setGlobeReady(true);
     }).catch((error) => {
       console.error("Failed to initialize Threat Globe", error);
     });
@@ -459,7 +477,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
       }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dimensions.width, dimensions.height]);
+  }, []);
 
   // Initialize Mapbox flat map
   useEffect(() => {
@@ -861,8 +879,9 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
           style={{ width: dimensions.width, height: dimensions.height }}
         />
         {viewMode === "globe" && !globeReady && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#060b14]/95">
-            <p className="text-xs uppercase tracking-[0.18em] text-cyan-300">Loading threat globe...</p>
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#060b14]/80 bg-[url('/threat-map-preview.webp')] bg-cover bg-center">
+            <div className="absolute inset-0 bg-[#060b14]/75" />
+            <p className="relative text-xs uppercase tracking-[0.18em] text-cyan-300">Loading threat globe...</p>
           </div>
         )}
 
