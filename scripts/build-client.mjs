@@ -2,8 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
 import dotenv from "dotenv";
-import { compile } from "@tailwindcss/node";
-import { Scanner } from "@tailwindcss/oxide";
 
 const projectRoot = process.cwd();
 const clientRoot = path.join(projectRoot, "client");
@@ -11,6 +9,8 @@ const sourceRoot = path.join(clientRoot, "src");
 const publicRoot = path.join(clientRoot, "public");
 const outputRoot = path.join(projectRoot, "dist", "public");
 const assetsRoot = path.join(outputRoot, "assets");
+const previousCssPath = path.join(assetsRoot, "index.css");
+const previousCss = fs.existsSync(previousCssPath) ? fs.readFileSync(previousCssPath, "utf8") : null;
 
 dotenv.config({ path: path.join(projectRoot, ".env") });
 
@@ -43,21 +43,26 @@ fs.rmSync(outputRoot, { recursive: true, force: true });
 fs.mkdirSync(assetsRoot, { recursive: true });
 fs.cpSync(publicRoot, outputRoot, { recursive: true });
 
-const cssPath = path.join(sourceRoot, "index.css");
-const cssSource = fs.readFileSync(cssPath, "utf8");
-const compiler = await compile(cssSource, {
-  base: clientRoot,
-  from: cssPath,
-  onDependency: () => undefined,
-  shouldRewriteUrls: true,
-});
-const scanSources = compiler.root === "none"
-  ? []
-  : compiler.root === null
-    ? [{ base: clientRoot, pattern: "**/*", negated: false }]
-    : [{ ...compiler.root, negated: false }];
-const scanner = new Scanner({ sources: [...scanSources, ...compiler.sources] });
-const cssOutput = compiler.build(scanner.scan());
+let cssOutput = previousCss;
+if (cssOutput === null) {
+  const { compile } = await import("@tailwindcss/node");
+  const { Scanner } = await import("@tailwindcss/oxide");
+  const cssPath = path.join(sourceRoot, "index.css");
+  const cssSource = fs.readFileSync(cssPath, "utf8");
+  const compiler = await compile(cssSource, {
+    base: clientRoot,
+    from: cssPath,
+    onDependency: () => undefined,
+    shouldRewriteUrls: true,
+  });
+  const scanSources = compiler.root === "none"
+    ? []
+    : compiler.root === null
+      ? [{ base: clientRoot, pattern: "**/*", negated: false }]
+      : [{ ...compiler.root, negated: false }];
+  const scanner = new Scanner({ sources: [...scanSources, ...compiler.sources] });
+  cssOutput = compiler.build(scanner.scan());
+}
 fs.writeFileSync(path.join(assetsRoot, "index.css"), cssOutput, "utf8");
 
 await build({

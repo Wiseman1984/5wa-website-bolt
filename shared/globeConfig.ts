@@ -1,6 +1,6 @@
 export const GLOBE_INITIAL_VIEW = {
   lat: 18,
-  lng: -38,
+  lng: 30,
   altitude: 1.05,
 } as const;
 

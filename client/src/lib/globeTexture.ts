@@ -99,7 +99,7 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   context.clip();
 
   const random = seededRandom();
-  for (let index = 0; index < 720; index += 1) {
+  for (let index = 0; index < 980; index += 1) {
     let x = random() * width;
     let y = random() * height;
     const horizontal = random() > 0.42;
@@ -137,10 +137,20 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   context.restore();
 
   // Redraw country edges above the circuit texture for geographic clarity.
+  context.save();
+  context.shadowColor = "rgba(34, 211, 238, 0.72)";
+  context.shadowBlur = 8;
   context.beginPath();
   path(countries);
-  context.strokeStyle = "rgba(56, 189, 248, 0.42)";
-  context.lineWidth = 0.55;
+  context.strokeStyle = "rgba(56, 189, 248, 0.72)";
+  context.lineWidth = 1.05;
+  context.stroke();
+  context.restore();
+
+  context.beginPath();
+  path(countries);
+  context.strokeStyle = "rgba(125, 239, 255, 0.46)";
+  context.lineWidth = 0.58;
   context.stroke();
 
   return canvas.toDataURL("image/png");

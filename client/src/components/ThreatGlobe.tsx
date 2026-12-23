@@ -103,7 +103,7 @@ function GlobeAmbientCircuit() {
 }
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
-const GLOBE_TEXTURE_CACHE_KEY = "5wa-pcb-globe-texture-v3";
+const GLOBE_TEXTURE_CACHE_KEY = "5wa-pcb-globe-texture-v4";
 
 function getCachedPcbTexture(countries: any): string {
   try {
@@ -235,6 +235,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
   }, [restoreScrollPosition, transitioning, viewMode]);
 
   const transitionToMapRef = useRef(handleTransitionToMap);
+  const transitionToGlobeRef = useRef(handleTransitionToGlobe);
 
   useEffect(() => {
     dimensionsRef.current = dimensions;
@@ -243,6 +244,10 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
   useEffect(() => {
     transitionToMapRef.current = handleTransitionToMap;
   }, [handleTransitionToMap]);
+
+  useEffect(() => {
+    transitionToGlobeRef.current = handleTransitionToGlobe;
+  }, [handleTransitionToGlobe]);
 
   // Responsive dimensions
   useEffect(() => {
@@ -292,7 +297,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
           lat: i.latitude!,
           lng: i.longitude!,
           color: getSeverityColor(i.severity),
-          size: 0.3,
+          size: 0.52,
           pulsePeriod: pulse.period,
           pulseSpeed: pulse.speed,
           incident: i,
@@ -358,7 +363,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .pathPointLng("lng")
         .pathPointAlt("alt")
         .pathColor("color")
-        .pathStroke((path: any) => path.stroke * 1.1)
+        .pathStroke((path: any) => path.stroke * 1.35)
         .pathDashLength(1)
         .pathDashGap(0)
         .pathDashAnimateTime(0)
@@ -376,7 +381,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .ringLat("lat")
         .ringLng("lng")
         .ringColor("color")
-        .ringMaxRadius(0.95)
+        .ringMaxRadius(1.2)
         .ringPropagationSpeed((point: any) => point.pulseSpeed)
         .ringRepeatPeriod((point: any) => point.pulsePeriod)
         .ringAltitude(0.001);
@@ -436,7 +441,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         );
         markerScale = 0.4 + zoomProgress * 0.6;
         globe.pointRadius((point: GlobePoint) => point.size * markerScale);
-        globe.ringMaxRadius(() => 0.95 * markerScale);
+        globe.ringMaxRadius(() => 1.2 * markerScale);
       };
 
       // Zoom detection for transition: use distance to the active controls target rather than
@@ -814,7 +819,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
 
       map.on("zoomend", () => {
         if (map.getZoom() <= FLAT_MAP_MIN_ZOOM + 0.01) {
-          handleTransitionToGlobe();
+          transitionToGlobeRef.current();
         }
       });
 
@@ -829,7 +834,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
       }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handleTransitionToGlobe, restoreScrollPosition, viewMode]);
+  }, [restoreScrollPosition, viewMode]);
 
   // Update mapbox incident data without reinitializing
   useEffect(() => {
