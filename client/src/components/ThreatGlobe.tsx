@@ -288,7 +288,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
     Promise.all([
       import("globe.gl"),
       fetch("/countries-50m.json").then((response) => response.json()),
-      fetch("/admin-1-states-provinces.geojson").then((response) => response.json()),
+      fetch("/admin-1-global.geojson").then((response) => response.json()),
       import("topojson-client"),
     ]).then(([GlobeModule, worldData, admin1Data, topojsonClient]) => {
       if (!mounted || !globeContainerRef.current) return;
@@ -298,9 +298,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
 
       const Globe = GlobeModule.default;
       const countries = topojsonClient.feature(worldData, worldData.objects.countries) as any;
-      const regionalFeatures = (admin1Data.features || []).filter((feature: any) =>
-        ["US", "CA", "MX"].includes(feature.properties?.iso_a2),
-      );
+      const regionalFeatures = admin1Data.features || [];
       const regionalPaths = regionalFeatures.flatMap((feature: any) => {
         const polygons = feature.geometry?.type === "Polygon"
           ? [feature.geometry.coordinates]
@@ -335,7 +333,7 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .polygonsData(countries.features || [])
         .pathsData(regionalPaths)
         .pathPoints("points")
-        .pathColor(() => "#347f8d")
+        .pathColor(() => "#55b9c5")
         .pathStroke(0.06)
         .pathPointAlt(0.009)
         // Small surface points identify the event centers without text glyphs.
