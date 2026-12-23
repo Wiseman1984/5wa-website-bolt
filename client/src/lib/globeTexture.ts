@@ -29,11 +29,20 @@ export function createPcbGlobeTexture(countries: any, width = 2048, height = 102
   context.lineWidth = 0.6 * scale;
   context.stroke();
 
-  // Keep land dark so the vector country layer remains the only sharp boundary treatment.
+  // Keep land dark so incident points and borders stay the brightest elements.
   context.beginPath();
   path(countries);
-  context.fillStyle = "#0b2238";
+  context.fillStyle = "#081a2c";
   context.fill();
+
+  // Draw every country border into the texture itself: WebGL line segments are
+  // capped at ~1px, so borders painted here stay visible at any zoom level.
+  context.beginPath();
+  path(countries);
+  context.strokeStyle = "rgba(103, 232, 249, 0.55)";
+  context.lineWidth = 1.2 * scale;
+  context.lineJoin = "round";
+  context.stroke();
 
   return canvas.toDataURL("image/png");
 }

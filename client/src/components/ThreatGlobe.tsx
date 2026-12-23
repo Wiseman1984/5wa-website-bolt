@@ -56,7 +56,7 @@ interface GlobePoint {
 }
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
-const GLOBE_TEXTURE_CACHE_KEY = "5wa-tactical-globe-texture-v8";
+const GLOBE_TEXTURE_CACHE_KEY = "5wa-tactical-globe-texture-v9";
 
 function getCachedPcbTexture(countries: any): string {
   try {
@@ -311,8 +311,11 @@ export default function ThreatGlobe({ incidents, forcedViewMode }: ThreatGlobePr
         .atmosphereColor("#38bdf8")
         .atmosphereAltitude(0.12)
         // Polygon layer for countries
-        .polygonCapColor(() => "rgba(20, 63, 88, 0.55)")
-        .polygonSideColor(() => "rgba(27, 107, 130, 0.18)")
+        .polygonCapColor((feature: any) => {
+          const countryId = Number(feature?.id ?? 0);
+          return countryId % 2 === 0 ? "rgba(18, 59, 84, 0.16)" : "rgba(10, 37, 61, 0.1)";
+        })
+        .polygonSideColor(() => "rgba(27, 107, 130, 0.1)")
         .polygonStrokeColor(() => "rgba(125, 240, 255, 0.92)")
         .polygonAltitude(0.009)
         .polygonsData(countries.features || [])
