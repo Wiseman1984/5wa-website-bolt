@@ -16,6 +16,7 @@
     "baseUrl": ".",
     "types": ["node", "vite/client"],
     "paths": {
+      "lucide-react": ["./client/src/lib/lucide.ts"],
       "@/*": ["./client/src/*"],
       "@shared/*": ["./shared/*"]
     }
