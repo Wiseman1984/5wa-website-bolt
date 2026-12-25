@@ -21,6 +21,10 @@
       "hasChanged": false,
       "hash": "a2b2b3cfaf6b31152bfd5d1bb1ef9d65abe2f2920951beb0b1bb64b416e5c273"
     },
+    "threat-reconcile": {
+      "hasChanged": false,
+      "hash": "613c74db79960cd1c4014f80f3c5cbc2c6122822ef1c550d5332f0a600a8649b"
+    },
     "threat-sync": {
       "hasChanged": false,
       "hash": "44643163f8d87e544fcdc12036289fb31c45a1fc89c6b613e0005ba3e385bca6"
@@ -28,10 +32,6 @@
     "verify-wallet": {
       "hasChanged": false,
       "hash": "20221078ee22bc456b588a1a1f4669f8a39a3c38fa1dce4ccaabfc081948314f"
-    },
-    "threat-reconcile": {
-      "hasChanged": false,
-      "hash": "f6a6cb35945fb0907b12ae36394003f3fdd710abad0a4a0c95a36fbce203d2bb"
     }
   }
 }
