@@ -95,27 +95,32 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (latestError) throw latestError;
 
-    const sinceDate = latest?.published_at
-      ? new Date(new Date(latest.published_at as string).getTime() - LOOKBACK_DAYS * 86400000)
-      : new Date("2024-01-01T00:00:00Z");
+    // One-off full backfill: ?full=true reads the entire source table instead of
+    // only the incremental lookback window, so a new source can be brought over in full.
+    const fullSync = new URL(req.url).searchParams.get("full") === "true";
+    const sinceDate = fullSync || !latest?.published_at
+      ? new Date("2020-01-01T00:00:00Z")
+      : new Date(new Date(latest.published_at as string).getTime() - LOOKBACK_DAYS * 86400000);
     const incidents = await readSourceIncidents(source, sinceDate.toISOString());
 
-    const incidentIds = incidents.map((incident) => incident.id);
-    const { data: existingRows, error: existingError } = incidentIds.length > 0
-      ? await destination.from("threat_incidents").select("id").in("id", incidentIds)
-      : { data: [], error: null };
-    if (existingError) throw existingError;
+    const { count: beforeCount, error: beforeError } = await destination
+      .from("threat_incidents")
+      .select("id", { count: "exact", head: true });
+    if (beforeError) throw beforeError;
 
-    const existingIds = new Set((existingRows ?? []).map((row) => row.id as string));
-
-    if (incidents.length > 0) {
+    const UPSERT_CHUNK = 500;
+    for (let i = 0; i < incidents.length; i += UPSERT_CHUNK) {
       const { error: upsertError } = await destination
         .from("threat_incidents")
-        .upsert(incidents, { onConflict: "id" });
+        .upsert(incidents.slice(i, i + UPSERT_CHUNK), { onConflict: "id" });
       if (upsertError) throw upsertError;
     }
 
-    const recordsWritten = incidents.filter((incident) => !existingIds.has(incident.id)).length;
+    const { count: afterCount, error: afterError } = await destination
+      .from("threat_incidents")
+      .select("id", { count: "exact", head: true });
+    if (afterError) throw afterError;
+    const recordsWritten = Math.max(0, (afterCount ?? 0) - (beforeCount ?? 0));
     const completedAt = new Date().toISOString();
     const { error: completeError } = await destination
       .from("threat_sync_runs")
@@ -145,7 +150,7 @@ Deno.serve(async (req: Request) => {
         .update({
           completed_at: new Date().toISOString(),
           status: "failed",
-          error_message: error instanceof Error ? error.message.slice(0, 240) : "Sync failed",
+          error_message: (error instanceof Error ? error.message : JSON.stringify(error)).slice(0, 240),
         })
         .eq("id", runId);
     }
