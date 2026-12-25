@@ -9,6 +9,8 @@ const corsHeaders = {
 const SOURCE_ID = "threat-incidents";
 const PAGE_SIZE = 1000;
 const LOOKBACK_DAYS = 2;
+const MAX_ATTEMPTS = 4;
+const BACKOFF_MINUTES = [1, 2, 4];
 const INCIDENT_COLUMNS = "id, country, published_at, attack_type, title, source_url, latitude, longitude, severity, ai_summary";
 
 type Incident = {
@@ -85,7 +87,22 @@ Deno.serve(async (req: Request) => {
   const startedAtMs = Date.now();
   const fullSync = new URL(req.url).searchParams.get("full") === "true";
   const syncMode = fullSync ? "full" : "incremental";
+
+  let payload: { retry_group_id?: string; attempt_number?: number } = {};
+  try {
+    payload = await req.json();
+  } catch {
+    payload = {};
+  }
+  const syncGroupId = typeof payload.retry_group_id === "string" && payload.retry_group_id
+    ? payload.retry_group_id
+    : crypto.randomUUID();
+  const attemptNumber = Number.isInteger(payload.attempt_number) && (payload.attempt_number as number) >= 1
+    ? (payload.attempt_number as number)
+    : 1;
+
   let runId: string | null = null;
+  let lockAcquired = false;
   let recordsSeen = 0;
   let sourceRecordCount = 0;
   let insertedCount = 0;
@@ -95,11 +112,38 @@ Deno.serve(async (req: Request) => {
   try {
     const { data: run, error: runError } = await destination
       .from("threat_sync_runs")
-      .insert({ source_id: SOURCE_ID, started_at: startedAt, status: "failed", sync_mode: syncMode })
+      .insert({
+        source_id: SOURCE_ID,
+        started_at: startedAt,
+        status: "running",
+        sync_mode: syncMode,
+        sync_group_id: syncGroupId,
+        attempt_number: attemptNumber,
+        next_retry_at: null,
+      })
       .select("id")
       .maybeSingle();
-    if (runError || !run?.id) throw new Error("Could not start sync run");
+    if (runError || !run?.id) throw new Error(`Could not start sync run: ${getErrorMessage(runError)}`);
     runId = run.id as string;
+
+    const isRetryAttempt = attemptNumber > 1;
+    const { data: locked, error: lockError } = await destination
+      .rpc(isRetryAttempt ? "adopt_threat_sync_lock" : "acquire_threat_sync_lock", isRetryAttempt
+        ? { p_source_id: SOURCE_ID, p_sync_group_id: syncGroupId, p_run_id: runId }
+        : { p_source_id: SOURCE_ID, p_locked_by: "scheduled", p_run_id: runId });
+    if (lockError) throw new Error(`Could not check sync lock: ${getErrorMessage(lockError)}`);
+    if (locked !== true) {
+      await destination.from("threat_sync_runs").delete().eq("id", runId);
+      runId = null;
+      return jsonResponse({
+        sourceId: SOURCE_ID,
+        status: "skipped",
+        reason: "another sync is running",
+        syncGroupId,
+        attemptNumber,
+      });
+    }
+    lockAcquired = true;
 
     const { sourceUrl, sourceKey } = await readSecrets(destination);
     const source = createClient(sourceUrl, sourceKey);
@@ -175,10 +219,16 @@ Deno.serve(async (req: Request) => {
         failed_count: failedCount,
         duration_ms: durationMs,
         sync_mode: syncMode,
+        next_retry_at: null,
         error_message: null,
       })
       .eq("id", runId);
     if (completeError) throw completeError;
+
+    await destination.rpc("resolve_threat_sync_alerts", { p_source_id: SOURCE_ID });
+
+    await destination.rpc("release_threat_sync_lock", { p_source_id: SOURCE_ID, p_run_id: runId });
+    lockAcquired = false;
 
     return jsonResponse({
       sourceId: SOURCE_ID,
@@ -190,12 +240,19 @@ Deno.serve(async (req: Request) => {
       failedCount,
       sourceRecordCount,
       durationMs: Date.now() - startedAtMs,
+      syncGroupId,
+      attemptNumber,
       sinceDate: sinceDate.toISOString(),
       sourceLatestPublished: incidents.at(-1)?.published_at ?? null,
     });
   } catch (error) {
     console.error("threat incident sync failed", error);
+    const errorMessage = getErrorMessage(error).slice(0, 240);
     if (runId) {
+      const isLastAttempt = attemptNumber >= MAX_ATTEMPTS;
+      const backoffMinutes = BACKOFF_MINUTES[attemptNumber - 1] ?? BACKOFF_MINUTES[BACKOFF_MINUTES.length - 1];
+      const nextRetryAt = isLastAttempt ? null : new Date(Date.now() + backoffMinutes * 60000).toISOString();
+
       await destination
         .from("threat_sync_runs")
         .update({
@@ -209,10 +266,29 @@ Deno.serve(async (req: Request) => {
           failed_count: failedCount,
           duration_ms: Date.now() - startedAtMs,
           sync_mode: syncMode,
-          error_message: getErrorMessage(error).slice(0, 240),
+          sync_group_id: syncGroupId,
+          attempt_number: attemptNumber,
+          next_retry_at: nextRetryAt,
+          error_message: errorMessage,
         })
         .eq("id", runId);
+
+      if (isLastAttempt) {
+        await destination
+          .from("threat_sync_alerts")
+          .insert({
+            source_id: SOURCE_ID,
+            sync_group_id: syncGroupId,
+            alert_type: "retries_exhausted",
+            message: `Sync group ${syncGroupId} failed after ${MAX_ATTEMPTS} attempts`,
+            last_error_message: errorMessage,
+          });
+      }
+
+      if (lockAcquired) {
+        await destination.rpc("release_threat_sync_lock", { p_source_id: SOURCE_ID, p_run_id: runId });
+      }
     }
-    return jsonResponse({ error: "Threat incident sync failed", message: getErrorMessage(error).slice(0, 240) }, 502);
+    return jsonResponse({ error: "Threat incident sync failed", message: errorMessage, syncGroupId, attemptNumber }, 502);
   }
-});
+})
