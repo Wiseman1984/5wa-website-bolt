@@ -142,17 +142,25 @@ Deno.serve(async (req: Request) => {
     const sourceSnapshot = await readAllIds(source);
 
     const { missingInDestination, missingInSource } = difference(sourceSnapshot.ids, destinationSnapshot.ids);
-    const hasDiff = missingInDestination.length > 0 || missingInSource.length > 0;
 
-    // Lock ownership validation immediately before committing formal results:
-    // if the lock was taken over (15-minute expiry), this stale run may not
-    // commit a report or alert.
-    const { data: owned, error: ownedError } = await destination.rpc("reconcile_lock_is_owned", {
-      p_source_id: SOURCE_ID,
+    // Atomic commit: lock-ownership validation, the formal report update and
+    // the diff alert creation run in ONE database transaction inside the RPC.
+    // If ownership validation fails, the RPC writes nothing; the failure is
+    // recorded here (outside the RPC) via the existing safe flow.
+    const { data: commitResult, error: commitError } = await destination.rpc("commit_reconciliation_report", {
       p_report_id: reportId,
+      p_source_id: SOURCE_ID,
+      p_source_checked_at: sourceSnapshot.checkedAt,
+      p_destination_checked_at: destinationSnapshot.checkedAt,
+      p_source_record_count: sourceSnapshot.ids.length,
+      p_destination_record_count: destinationSnapshot.ids.length,
+      p_missing_in_destination: JSON.stringify(missingInDestination),
+      p_missing_in_source: JSON.stringify(missingInSource),
     });
-    if (ownedError) throw new Error(`Lock ownership validation failed: ${getErrorMessage(ownedError)}`);
-    if (!owned) {
+    if (commitError) throw new Error(`Atomic reconciliation commit failed: ${getErrorMessage(commitError)}`);
+
+    const committed = (commitResult as { committed?: boolean } | null)?.committed === true;
+    if (!committed) {
       const { error: forfeitError } = await destination
         .from("threat_sync_reconciliation_reports")
         .update({
@@ -165,35 +173,6 @@ Deno.serve(async (req: Request) => {
       if (forfeitError) throw forfeitError;
       lockAcquired = false;
       return jsonResponse({ reportId, status: "failed", reason: "lock_taken_over" }, 200);
-    }
-
-    const { error: completeError } = await destination
-      .from("threat_sync_reconciliation_reports")
-      .update({
-        completed_at: new Date().toISOString(),
-        status: "success",
-        source_checked_at: sourceSnapshot.checkedAt,
-        destination_checked_at: destinationSnapshot.checkedAt,
-        source_record_count: sourceSnapshot.ids.length,
-        destination_record_count: destinationSnapshot.ids.length,
-        missing_in_destination: missingInDestination,
-        missing_in_source: missingInSource,
-        error_message: null,
-        next_retry_at: null,
-      })
-      .eq("id", reportId);
-    if (completeError) throw completeError;
-
-    if (hasDiff) {
-      await destination
-        .from("threat_sync_alerts")
-        .insert({
-          source_id: SOURCE_ID,
-          sync_group_id: `reconciliation:${reportId}`,
-          alert_type: "reconciliation_diff",
-          message: `Reconciliation ${reportId}: ${missingInDestination.length} missing in destination, ${missingInSource.length} missing in source`,
-          last_error_message: null,
-        });
     }
 
     const { error: releaseError } = await destination.rpc("release_threat_sync_lock", {
