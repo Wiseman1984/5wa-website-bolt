@@ -28,6 +28,10 @@
     "verify-wallet": {
       "hasChanged": false,
       "hash": "20221078ee22bc456b588a1a1f4669f8a39a3c38fa1dce4ccaabfc081948314f"
+    },
+    "threat-reconcile": {
+      "hasChanged": false,
+      "hash": "f6a6cb35945fb0907b12ae36394003f3fdd710abad0a4a0c95a36fbce203d2bb"
     }
   }
 }
