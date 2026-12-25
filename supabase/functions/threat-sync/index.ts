@@ -31,6 +31,15 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return JSON.stringify(error);
+}
+
 async function readSecrets(database: ReturnType<typeof createClient>): Promise<{ sourceUrl: string; sourceKey: string }> {
   const { data, error } = await database
     .from("app_secrets")
@@ -73,12 +82,20 @@ Deno.serve(async (req: Request) => {
 
   const destination = createClient(destinationUrl, destinationKey);
   const startedAt = new Date().toISOString();
+  const startedAtMs = Date.now();
+  const fullSync = new URL(req.url).searchParams.get("full") === "true";
+  const syncMode = fullSync ? "full" : "incremental";
   let runId: string | null = null;
+  let recordsSeen = 0;
+  let sourceRecordCount = 0;
+  let insertedCount = 0;
+  let updatedCount = 0;
+  let failedCount = 0;
 
   try {
     const { data: run, error: runError } = await destination
       .from("threat_sync_runs")
-      .insert({ source_id: SOURCE_ID, started_at: startedAt, status: "failed" })
+      .insert({ source_id: SOURCE_ID, started_at: startedAt, status: "failed", sync_mode: syncMode })
       .select("id")
       .maybeSingle();
     if (runError || !run?.id) throw new Error("Could not start sync run");
@@ -86,6 +103,12 @@ Deno.serve(async (req: Request) => {
 
     const { sourceUrl, sourceKey } = await readSecrets(destination);
     const source = createClient(sourceUrl, sourceKey);
+
+    const { count: sourceCount, error: sourceCountError } = await source
+      .from("threat_incidents")
+      .select("id", { count: "exact", head: true });
+    if (sourceCountError) throw sourceCountError;
+    sourceRecordCount = sourceCount ?? 0;
 
     const { data: latest, error: latestError } = await destination
       .from("threat_incidents")
@@ -97,38 +120,61 @@ Deno.serve(async (req: Request) => {
 
     // One-off full backfill: ?full=true reads the entire source table instead of
     // only the incremental lookback window, so a new source can be brought over in full.
-    const fullSync = new URL(req.url).searchParams.get("full") === "true";
     const sinceDate = fullSync || !latest?.published_at
       ? new Date("2020-01-01T00:00:00Z")
       : new Date(new Date(latest.published_at as string).getTime() - LOOKBACK_DAYS * 86400000);
     const incidents = await readSourceIncidents(source, sinceDate.toISOString());
-
-    const { count: beforeCount, error: beforeError } = await destination
-      .from("threat_incidents")
-      .select("id", { count: "exact", head: true });
-    if (beforeError) throw beforeError;
+    recordsSeen = incidents.length;
 
     const UPSERT_CHUNK = 500;
+    const batchErrors: string[] = [];
     for (let i = 0; i < incidents.length; i += UPSERT_CHUNK) {
+      const chunk = incidents.slice(i, i + UPSERT_CHUNK);
+      const { data: existingRows, error: existingError } = await destination
+        .from("threat_incidents")
+        .select("id")
+        .in("id", chunk.map((incident) => incident.id));
+
+      if (existingError) {
+        failedCount += chunk.length;
+        batchErrors.push(getErrorMessage(existingError));
+        continue;
+      }
+
+      const existingIds = new Set((existingRows ?? []).map((row) => row.id as string));
       const { error: upsertError } = await destination
         .from("threat_incidents")
-        .upsert(incidents.slice(i, i + UPSERT_CHUNK), { onConflict: "id" });
-      if (upsertError) throw upsertError;
+        .upsert(chunk, { onConflict: "id" });
+
+      if (upsertError) {
+        failedCount += chunk.length;
+        batchErrors.push(getErrorMessage(upsertError));
+        continue;
+      }
+
+      insertedCount += chunk.filter((incident) => !existingIds.has(incident.id)).length;
+      updatedCount += chunk.length - (chunk.filter((incident) => !existingIds.has(incident.id)).length);
     }
 
-    const { count: afterCount, error: afterError } = await destination
-      .from("threat_incidents")
-      .select("id", { count: "exact", head: true });
-    if (afterError) throw afterError;
-    const recordsWritten = Math.max(0, (afterCount ?? 0) - (beforeCount ?? 0));
+    if (batchErrors.length > 0) {
+      throw new Error(`Sync batch failures: ${batchErrors.slice(0, 3).join("; ")}`);
+    }
+
     const completedAt = new Date().toISOString();
+    const durationMs = Date.now() - startedAtMs;
     const { error: completeError } = await destination
       .from("threat_sync_runs")
       .update({
         completed_at: completedAt,
         status: "success",
-        records_seen: incidents.length,
-        records_written: recordsWritten,
+        records_seen: recordsSeen,
+        records_written: insertedCount,
+        source_record_count: sourceRecordCount,
+        inserted_count: insertedCount,
+        updated_count: updatedCount,
+        failed_count: failedCount,
+        duration_ms: durationMs,
+        sync_mode: syncMode,
         error_message: null,
       })
       .eq("id", runId);
@@ -137,8 +183,13 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({
       sourceId: SOURCE_ID,
       status: "success",
-      recordsSeen: incidents.length,
-      recordsWritten,
+      recordsSeen,
+      recordsWritten: insertedCount,
+      insertedCount,
+      updatedCount,
+      failedCount,
+      sourceRecordCount,
+      durationMs: Date.now() - startedAtMs,
       sinceDate: sinceDate.toISOString(),
       sourceLatestPublished: incidents.at(-1)?.published_at ?? null,
     });
@@ -150,10 +201,18 @@ Deno.serve(async (req: Request) => {
         .update({
           completed_at: new Date().toISOString(),
           status: "failed",
-          error_message: (error instanceof Error ? error.message : JSON.stringify(error)).slice(0, 240),
+          records_seen: recordsSeen,
+          records_written: insertedCount,
+          source_record_count: sourceRecordCount,
+          inserted_count: insertedCount,
+          updated_count: updatedCount,
+          failed_count: failedCount,
+          duration_ms: Date.now() - startedAtMs,
+          sync_mode: syncMode,
+          error_message: getErrorMessage(error).slice(0, 240),
         })
         .eq("id", runId);
     }
-    return jsonResponse({ error: "Threat incident sync failed" }, 502);
+    return jsonResponse({ error: "Threat incident sync failed", message: getErrorMessage(error).slice(0, 240) }, 502);
   }
 });
